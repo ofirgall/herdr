@@ -81,6 +81,14 @@ impl ClientEndpointId {
         matches!(self, Self::Local)
     }
 
+    /// Borrowed endpoint name for keying status glyph offsets.
+    pub(crate) fn glyph_key(&self) -> &str {
+        match self {
+            Self::Local => "local",
+            Self::Ssh(profile_id) => profile_id.as_str(),
+        }
+    }
+
     pub(crate) fn storage_key(&self) -> String {
         match self {
             Self::Local => "local".into(),

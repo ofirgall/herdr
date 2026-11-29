@@ -86,7 +86,14 @@ pub(super) fn render_agent_panel(
         |buffer, rect, row, hits| {
             hits.agents.push((rect, row.pane_id.clone()));
             let links = (!config.token_link_click.is_off()).then_some(&mut hits.token_links);
-            render_agent_row(buffer, rect, row, config, links);
+            render_agent_row(
+                buffer,
+                rect,
+                row,
+                &config.active_endpoint_key,
+                config,
+                links,
+            );
         },
     );
 }
@@ -468,6 +475,7 @@ pub(super) fn render_agent_row(
     buffer: &mut Buffer,
     rect: Rect,
     row: &AgentRow,
+    endpoint_key: &str,
     config: &ClientShellConfig,
     mut links: Option<&mut Vec<TokenLinkHit>>,
 ) {
@@ -493,7 +501,11 @@ pub(super) fn render_agent_row(
     let status_style = Style::default().fg(status_color(row.status, palette));
     let secondary = Style::default().fg(palette.overlay0);
     let icon = (
-        status_icon(row.status, &config.status_indicators),
+        status_icon_for(
+            row.status,
+            &config.status_indicators,
+            GlyphKey::agent(endpoint_key, &row.pane_id),
+        ),
         Style::default().fg(status_color(row.status, palette)),
     );
     let rows = if row.rows.is_empty() {

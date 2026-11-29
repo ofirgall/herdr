@@ -1475,6 +1475,12 @@
           "description": "Delay in milliseconds between frames of status icons set to a list of glyphs. Values below 16 are raised to 16."
         },
         {
+          "key": "ui.status_icons.stagger",
+          "type": "boolean",
+          "default": "false",
+          "description": "Draw each animated status glyph at its own frame offset instead of all in lockstep. The offset is keyed by the pane, workspace, tab, subagent or shell id the glyph stands for, so a row keeps its step across redraws. Also applies to the ui.sidebar.subagents.status_icons and ui.sidebar.shells.status_icons tables."
+        },
+        {
           "key": "ui.tab_status.enabled",
           "type": "boolean",
           "default": "false",

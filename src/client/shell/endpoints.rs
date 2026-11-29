@@ -107,6 +107,7 @@ impl ClientShellState {
     pub(crate) fn select_unavailable_local(&mut self) {
         self.reset_endpoint_projection();
         self.active_endpoint_id = ClientEndpointId::Local;
+        self.config.active_endpoint_key = self.active_endpoint_id.glyph_key().to_owned();
         self.mode = ClientShellMode::Terminal;
         self.snapshot = None;
         self.graphics.set_scope("local:unavailable");
@@ -236,6 +237,7 @@ impl ClientShellState {
         let agent_scroll = self.agent_scroll;
         if switching_endpoint {
             self.active_endpoint_id = endpoint_id.clone();
+            self.config.active_endpoint_key = self.active_endpoint_id.glyph_key().to_owned();
             self.pane_surface = None;
             self.pending_pane_surface = None;
         }

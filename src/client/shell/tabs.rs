@@ -385,7 +385,14 @@ fn tab_label(tab: &ClientShellTab, config: &ClientShellConfig) -> String {
         tab.label.clone()
     };
     match tab_agent_status(tab, config) {
-        Some(status) => format!("{} {label}", status_icon(status, &config.status_indicators)),
+        Some(status) => format!(
+            "{} {label}",
+            status_icon_for(
+                status,
+                &config.status_indicators,
+                GlyphKey::tab(&config.active_endpoint_key, &tab.tab_id),
+            )
+        ),
         None => label,
     }
 }

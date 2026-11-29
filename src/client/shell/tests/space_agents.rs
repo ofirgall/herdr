@@ -3451,3 +3451,209 @@ fn live_config_reload_redraws_row_prefixes_glyphs_and_status_colors() {
         ("F".to_owned(), Some(ratatui::style::Color::Rgb(4, 5, 6)))
     );
 }
+
+// Status glyph stagger: every animated glyph starts at the shared frame 0, so
+// a keyed glyph shows `GLYPHS[offset % 8]` and an unstaggered one `GLYPHS[0]`.
+
+const STAGGER_GLYPHS: [char; 8] = ['⠁', '⠂', '⠄', '⡀', '⢀', '⠠', '⠐', '⠈'];
+
+fn stagger_config(stagger: bool) -> ClientShellConfig {
+    let frames = format!("{STAGGER_GLYPHS:?}").replace('\'', "\"");
+    let config: Config = toml::from_str(&format!(
+        "[ui.sidebar.spaces]\nagents = \"expanded\"\n\
+         [ui.tab_status]\nenabled = true\n\
+         [ui.status_icons]\nworking = {frames}\nstagger = {stagger}\n\
+         [ui.sidebar.subagents.status_icons]\nrunning = {frames}\n\
+         [ui.sidebar.shells.status_icons]\nrunning = {frames}\n"
+    ))
+    .expect("config");
+    ClientShellConfig::from_config(&config)
+}
+
+/// The glyph a keyed stagger offset selects at frame 0.
+fn staggered(key: GlyphKey<'_>) -> char {
+    STAGGER_GLYPHS[(key.offset() % STAGGER_GLYPHS.len() as u64) as usize]
+}
+
+fn stagger_slot(key: GlyphKey<'_>) -> u64 {
+    key.offset() % STAGGER_GLYPHS.len() as u64
+}
+
+fn stagger_glyphs(state: &mut ClientShellState) -> Vec<char> {
+    let frame = state.compose(106, 30).expect("composed frame");
+    let mut glyphs = frame_rows(&frame)
+        .iter()
+        .flat_map(|row| row.chars())
+        .filter(|ch| STAGGER_GLYPHS.contains(ch))
+        .collect::<Vec<_>>();
+    glyphs.sort_unstable();
+    glyphs
+}
+
+fn stagger_row_glyph(state: &mut ClientShellState, needle: &str) -> char {
+    let frame = state.compose(106, 30).expect("composed frame");
+    let rows = frame_rows(&frame);
+    let row = rows
+        .iter()
+        .find(|row| row.contains(needle))
+        .unwrap_or_else(|| panic!("{needle:?} not found in {rows:#?}"));
+    row.chars()
+        .find(|ch| STAGGER_GLYPHS.contains(ch))
+        .unwrap_or_else(|| panic!("no stagger glyph in {row:?}"))
+}
+
+fn sorted(mut glyphs: Vec<char>) -> Vec<char> {
+    glyphs.sort_unstable();
+    glyphs
+}
+
+/// A snapshot where only the given agents work and every aggregate is idle.
+fn quiet_snapshot(working: &[&str]) -> ClientShellSnapshot {
+    let mut snapshot = agents_snapshot();
+    for workspace in &mut snapshot.workspaces {
+        workspace.agent_status = AgentStatus::Idle;
+    }
+    for agent in &mut snapshot.agents {
+        agent.agent_status = if working.contains(&agent.pane_id.as_str()) {
+            AgentStatus::Working
+        } else {
+            AgentStatus::Idle
+        };
+    }
+    snapshot
+}
+
+/// Glyphs of `working` agents on every surface at frame 0: each agent twice
+/// (agents panel row and spaces child), plus the workspaces and tabs on the
+/// tab bar (ws_1) that aggregate them.
+fn expected_surface_glyphs(working: &[&str]) -> Vec<char> {
+    let place = |pane: &str| match pane {
+        "pane_a" => ("ws_1", "tab_a"),
+        "pane_b" => ("ws_1", "tab_b"),
+        "pane_d" => ("ws_2", "tab_d"),
+        other => panic!("unknown pane {other}"),
+    };
+    let mut glyphs = Vec::new();
+    let mut workspaces = Vec::new();
+    let mut tabs = Vec::new();
+    for pane in working {
+        let (workspace, tab) = place(pane);
+        let glyph = staggered(GlyphKey::agent("local", pane));
+        glyphs.extend([glyph, glyph]);
+        if !workspaces.contains(&workspace) {
+            workspaces.push(workspace);
+        }
+        if workspace == "ws_1" {
+            tabs.push(tab);
+        }
+    }
+    glyphs.extend(
+        workspaces
+            .into_iter()
+            .map(|id| staggered(GlyphKey::workspace("local", id))),
+    );
+    glyphs.extend(
+        tabs.into_iter()
+            .map(|id| staggered(GlyphKey::tab("local", id))),
+    );
+    sorted(glyphs)
+}
+
+#[test]
+fn staggered_agents_show_their_own_frame_everywhere_and_sync_when_off() {
+    let (a, d) = (
+        GlyphKey::agent("local", "pane_a"),
+        GlyphKey::agent("local", "pane_d"),
+    );
+    assert_ne!(stagger_slot(a), stagger_slot(d), "pick other pane ids");
+
+    // The same agent has the same frame in the agents panel and as a child.
+    let working = ["pane_a", "pane_d"];
+    let mut on = state_with(stagger_config(true), quiet_snapshot(&working));
+    assert_eq!(stagger_glyphs(&mut on), expected_surface_glyphs(&working));
+    let glyphs = stagger_glyphs(&mut on);
+    for key in [a, d] {
+        assert!(glyphs.iter().filter(|g| **g == staggered(key)).count() >= 2);
+    }
+
+    let mut off = state_with(stagger_config(false), quiet_snapshot(&working));
+    let glyphs = stagger_glyphs(&mut off);
+    assert_eq!(glyphs, vec![STAGGER_GLYPHS[0]; glyphs.len()]);
+    assert!(glyphs.len() >= 4);
+}
+
+#[test]
+fn staggered_spaces_and_tabs_differ_by_workspace_and_tab() {
+    let (w1, w2) = (
+        GlyphKey::workspace("local", "ws_1"),
+        GlyphKey::workspace("local", "ws_2"),
+    );
+    let (t1, t2) = (
+        GlyphKey::tab("local", "tab_a"),
+        GlyphKey::tab("local", "tab_b"),
+    );
+    assert_ne!(stagger_slot(w1), stagger_slot(w2), "pick other workspaces");
+    assert_ne!(stagger_slot(t1), stagger_slot(t2), "pick other tabs");
+
+    // ws_1 and ws_2 work, and both tabs of the focused ws_1 are on the tab bar.
+    let working = ["pane_a", "pane_b", "pane_d"];
+    let mut on = state_with(stagger_config(true), quiet_snapshot(&working));
+    assert_eq!(stagger_glyphs(&mut on), expected_surface_glyphs(&working));
+    let mut off = state_with(stagger_config(false), quiet_snapshot(&working));
+    let glyphs = stagger_glyphs(&mut off);
+    assert_eq!(glyphs, vec![STAGGER_GLYPHS[0]; glyphs.len()]);
+    assert_eq!(glyphs.len(), 3 * 2 + 2 + 2);
+}
+
+#[test]
+fn staggered_subagent_and_shell_rows_use_their_own_ids_and_stay_put() {
+    let (s1, s2, s3) = (
+        GlyphKey::subagent("local", "r1"),
+        GlyphKey::subagent("local", "r2"),
+        GlyphKey::subagent("local", "r3"),
+    );
+    let (h1, h2) = (
+        GlyphKey::shell("local", "h1"),
+        GlyphKey::shell("local", "h2"),
+    );
+    assert_ne!(
+        stagger_slot(s1),
+        stagger_slot(s2),
+        "pick other subagent ids"
+    );
+    assert_ne!(stagger_slot(h1), stagger_slot(h2), "pick other shell ids");
+
+    let subagent = |id: &str, name: &str| sub(id, None, Sub::Running, "Explore", name);
+    let build = |count: usize| {
+        let mut snapshot = quiet_snapshot(&[]);
+        let all = [
+            subagent("r1", "alpha"),
+            subagent("r2", "beta"),
+            subagent("r3", "gamma"),
+        ];
+        set_subagents(&mut snapshot, "pane_a", all[..count].to_vec(), Vec::new());
+        set_shells(
+            &mut snapshot,
+            "pane_a",
+            vec![
+                shell("h1", Shell::Running, "serve", None, None),
+                shell("h2", Shell::Running, "watch", None, None),
+            ],
+            Vec::new(),
+        );
+        state_with(stagger_config(true), snapshot)
+    };
+
+    let mut two = build(2);
+    assert_eq!(stagger_row_glyph(&mut two, "alpha"), staggered(s1));
+    assert_eq!(stagger_row_glyph(&mut two, "beta"), staggered(s2));
+    assert_eq!(stagger_row_glyph(&mut two, "serve"), staggered(h1));
+    assert_eq!(stagger_row_glyph(&mut two, "watch"), staggered(h2));
+
+    // A new subagent leaves the existing rows on their frames.
+    let mut three = build(3);
+    assert_eq!(stagger_row_glyph(&mut three, "alpha"), staggered(s1));
+    assert_eq!(stagger_row_glyph(&mut three, "beta"), staggered(s2));
+    assert_eq!(stagger_row_glyph(&mut three, "gamma"), staggered(s3));
+    assert_eq!(stagger_row_glyph(&mut three, "serve"), staggered(h1));
+}

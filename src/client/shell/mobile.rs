@@ -109,7 +109,11 @@ fn render_header_status(
         name_width.min(3),
         &format!(
             " {} ",
-            status_icon(workspace.agent_status, &config.status_indicators)
+            status_icon_for(
+                workspace.agent_status,
+                &config.status_indicators,
+                GlyphKey::workspace(&config.active_endpoint_key, &workspace.workspace_id),
+            )
         ),
         Style::default()
             .fg(status_color(workspace.agent_status, palette))
@@ -707,7 +711,12 @@ fn mobile_items(
                     Line::from(vec![
                         Span::styled("  ", Style::default().bg(background)),
                         Span::styled(
-                            status_icon(agent.agent_status, &config.status_indicators).to_string(),
+                            status_icon_for(
+                                agent.agent_status,
+                                &config.status_indicators,
+                                GlyphKey::agent(endpoint.endpoint_id.glyph_key(), &agent.pane_id),
+                            )
+                            .to_string(),
                             Style::default()
                                 .fg(if endpoint.stale() {
                                     palette.overlay0
@@ -835,8 +844,15 @@ fn mobile_items(
                                 .add_modifier(dim),
                         ),
                         Span::styled(
-                            status_icon(workspace.agent_status, &config.status_indicators)
-                                .to_string(),
+                            status_icon_for(
+                                workspace.agent_status,
+                                &config.status_indicators,
+                                GlyphKey::workspace(
+                                    endpoint.endpoint_id.glyph_key(),
+                                    &workspace.workspace_id,
+                                ),
+                            )
+                            .to_string(),
                             Style::default().fg(status).bg(background).add_modifier(dim),
                         ),
                         Span::styled(" ", Style::default().bg(background)),

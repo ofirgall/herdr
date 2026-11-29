@@ -329,6 +329,138 @@ fn animated_status_icons_advance_only_while_drawn() {
 }
 
 #[test]
+fn glyph_key_offset_is_stable_and_namespaced() {
+    // Frozen value: changing the hash would reshuffle every user's steps.
+    assert_eq!(GlyphKey::agent("local", "p_1").offset(), 0x833448d13f5560dc);
+    assert_eq!(
+        GlyphKey::agent("local", "p_1").offset(),
+        GlyphKey::agent("local", "p_1").offset()
+    );
+    let kinds = [
+        GlyphKey::agent("e", "1").offset(),
+        GlyphKey::workspace("e", "1").offset(),
+        GlyphKey::tab("e", "1").offset(),
+        GlyphKey::subagent("e", "1").offset(),
+        GlyphKey::shell("e", "1").offset(),
+    ];
+    for (i, a) in kinds.iter().enumerate() {
+        for b in &kinds[i + 1..] {
+            assert_ne!(a, b);
+        }
+    }
+    assert_ne!(
+        GlyphKey::agent("a", "1").offset(),
+        GlyphKey::agent("b", "1").offset()
+    );
+    // The separator keeps endpoint/id boundaries distinct.
+    assert_ne!(
+        GlyphKey::agent("ab", "c").offset(),
+        GlyphKey::agent("a", "bc").offset()
+    );
+}
+
+#[test]
+fn keyed_status_icons_stagger_only_when_enabled_and_animated() {
+    let key = GlyphKey::agent("local", "p_1");
+    let offset = key.offset();
+    let other = GlyphKey::agent("local", "p_2");
+    let toml = |stagger: bool| {
+        toml::from_str::<Config>(&format!(
+            "[ui.status_icons]\nworking = [\"a\", \"b\", \"c\"]\nblocked = \"!\"\nstagger = {stagger}\n\
+             [ui.sidebar.subagents.status_icons]\nrunning = [\"a\", \"b\", \"c\", \"d\"]\ndone = \"x\"\n\
+             [ui.sidebar.shells.status_icons]\nrunning = [\"a\", \"b\", \"c\", \"d\"]\n"
+        ))
+        .unwrap()
+    };
+
+    // Off: keyed lookups match the unkeyed ones at every frame.
+    let mut off = (
+        StatusIndicators::from_config(&toml(false)),
+        RowStatusIcons::from_config(&toml(false)),
+    );
+    // On: frame index is (frame + offset) % len.
+    let mut on = (
+        StatusIndicators::from_config(&toml(true)),
+        RowStatusIcons::from_config(&toml(true)),
+    );
+    let start = std::time::Instant::now();
+    let interval = std::time::Duration::from_millis(120);
+    for step in 0..8u32 {
+        let now = start + interval * step;
+        for set in [&mut off, &mut on] {
+            set.0.begin_compose();
+            set.1.begin_compose();
+            let _ = status_icon(AgentStatus::Working, &set.0);
+            let _ = set
+                .1
+                .subagents
+                .icon(crate::api::schema::SubagentStatus::Running);
+            let _ = set
+                .1
+                .shells
+                .icon(crate::api::schema::BackgroundShellStatus::Running);
+            set.0.tick(now);
+            set.1.tick(now);
+        }
+        let frame = u64::from(step);
+        let expect = |len: u64, off: u64| usize::try_from((frame + off) % len).unwrap();
+        let three = ["a", "b", "c"];
+        let four = ["a", "b", "c", "d"];
+
+        for k in [key, other] {
+            assert_eq!(
+                status_icon_for(AgentStatus::Working, &off.0, k),
+                status_icon(AgentStatus::Working, &off.0)
+            );
+            assert_eq!(
+                off.1
+                    .subagents
+                    .icon_for(crate::api::schema::SubagentStatus::Running, k),
+                off.1
+                    .subagents
+                    .icon(crate::api::schema::SubagentStatus::Running)
+            );
+            assert_eq!(
+                off.1
+                    .shells
+                    .icon_for(crate::api::schema::BackgroundShellStatus::Running, k),
+                off.1
+                    .shells
+                    .icon(crate::api::schema::BackgroundShellStatus::Running)
+            );
+        }
+        assert_eq!(
+            status_icon_for(AgentStatus::Working, &on.0, key),
+            three[expect(3, offset)]
+        );
+        assert_eq!(
+            on.1.subagents
+                .icon_for(crate::api::schema::SubagentStatus::Running, key),
+            Some(four[expect(4, offset)])
+        );
+        assert_eq!(
+            on.1.shells
+                .icon_for(crate::api::schema::BackgroundShellStatus::Running, key),
+            Some(four[expect(4, offset)])
+        );
+        // Static glyphs are never shifted.
+        assert_eq!(status_icon_for(AgentStatus::Blocked, &on.0, key), "!");
+        assert_eq!(
+            on.1.subagents
+                .icon_for(crate::api::schema::SubagentStatus::Done, key),
+            Some("x")
+        );
+    }
+
+    // Keyed drawing of an animated glyph still schedules animation; static does not.
+    on.0.begin_compose();
+    assert_eq!(status_icon_for(AgentStatus::Blocked, &on.0, key), "!");
+    assert_eq!(on.0.next_frame_deadline(start), None);
+    let _ = status_icon_for(AgentStatus::Working, &on.0, key);
+    assert!(on.0.next_frame_deadline(start).is_some());
+}
+
+#[test]
 fn row_status_icon_clocks_inherit_or_override_the_agent_interval() {
     let config: Config = toml::from_str(
         "[ui.status_icons]\nanimation_interval_ms = 80\n\

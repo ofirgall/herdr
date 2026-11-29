@@ -178,7 +178,11 @@ pub(super) fn render_collapsed(
                 rect.x.saturating_add(number_width),
                 rect.y,
                 rect.width.saturating_sub(number_width),
-                status_icon(workspace.agent_status, &config.status_indicators),
+                status_icon_for(
+                    workspace.agent_status,
+                    &config.status_indicators,
+                    GlyphKey::workspace(endpoint.endpoint_id.glyph_key(), &workspace.workspace_id),
+                ),
                 Style::default()
                     .fg(if stale {
                         palette.overlay0
@@ -478,6 +482,7 @@ pub(super) fn render_expanded(
                     nested,
                     status,
                     &config.status_indicators,
+                    GlyphKey::workspace(endpoint.endpoint_id.glyph_key(), &workspace.workspace_id),
                     entry,
                     tokens,
                     endpoint_active && workspace.focused,

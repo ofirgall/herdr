@@ -136,6 +136,7 @@ impl ClientShellConfig {
             pull_requests: config.ui.sidebar.pull_requests.clone(),
             agent_panel_sort: config.ui.agent_panel_sort,
             status_indicators: super::StatusIndicators::from_config(config),
+            active_endpoint_key: ClientEndpointId::Local.glyph_key().to_owned(),
             row_icons: super::RowStatusIcons::from_config(config),
             row_prefixes: super::space_agents::RowPrefixes::from_config(&config.ui.sidebar),
             subagent_clock: super::subagent_timing::SubagentClock::default(),

@@ -26,6 +26,10 @@ pub(crate) struct ClientShellConfig {
     pub(super) pull_requests: crate::config::PullRequestsSidebarConfig,
     pub(super) agent_panel_sort: crate::config::AgentPanelSortConfig,
     pub(super) status_indicators: super::StatusIndicators,
+    /// Glyph key of the active endpoint (`ClientEndpointId::glyph_key`), kept in
+    /// step with `active_endpoint_id` so every active-endpoint surface staggers
+    /// an agent's status glyph identically.
+    pub(super) active_endpoint_key: String,
     pub(super) row_icons: super::RowStatusIcons,
     pub(super) row_prefixes: super::space_agents::RowPrefixes,
     pub(super) subagent_clock: super::subagent_timing::SubagentClock,

@@ -435,6 +435,14 @@ working = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
 animation_interval_ms = 80
 ```
 
+By default every animated glyph shows the same frame at the same moment. Set `stagger = true` to give each glyph its own step instead, so a column of working agents does not pulse in lockstep. The step is derived from what the glyph stands for: the pane for agents, the workspace for spaces, the tab for tab labels, and the subagent or shell id for subagent and shell rows. The same agent shows the same step everywhere it appears, including the agents panel and as a child of its space, and a step never changes when other rows appear or disappear. Frames still advance every `animation_interval_ms`. `stagger` is read from `[ui.status_icons]` only and also applies to the animated glyphs of `[ui.sidebar.subagents.status_icons]` and `[ui.sidebar.shells.status_icons]`. Static glyphs are unaffected.
+
+```toml
+[ui.status_icons]
+working = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+stagger = true
+```
+
 Tabs can show the status of the agents inside them too. With `[ui.tab_status]` enabled, each tab with agent state gets its status glyph before the label and the status color as its background, with text in whichever theme color reads better, or in the `fg` color when set. Tabs without agents keep their plain style. Unfocused tab backgrounds fade toward the plain tab color by `inactive_dim` percent (default 40, `0` disables it) so the focused tab stands out. Colors default to the theme's status colors; override any state with a hex, named, or `rgb(r,g,b)` color:
 
 ```toml

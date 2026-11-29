@@ -23,7 +23,11 @@ pub(super) fn render_collapsed(
             rect.width,
             &format!(
                 "{initial}{}",
-                status_icon(row.agent.status, &config.status_indicators)
+                status_icon_for(
+                    row.agent.status,
+                    &config.status_indicators,
+                    GlyphKey::agent(row.endpoint_id.glyph_key(), &row.agent.pane_id),
+                )
             ),
             Style::default()
                 .fg(if row.stale {
@@ -74,7 +78,14 @@ pub(super) fn render_expanded(
         hits,
         |row| row.agent.rows.len(),
         |buffer, rect, row, hits| {
-            super::agent_sidebar::render_agent_row(buffer, rect, &row.agent, config, None);
+            super::agent_sidebar::render_agent_row(
+                buffer,
+                rect,
+                &row.agent,
+                row.endpoint_id.glyph_key(),
+                config,
+                None,
+            );
             if row.stale {
                 buffer.set_style(
                     rect,

@@ -137,7 +137,11 @@ pub(crate) fn render_collapsed_sidebar(
             rect.x.saturating_add(2),
             rect.y,
             rect.width.saturating_sub(2),
-            status_icon(status, &config.status_indicators),
+            status_icon_for(
+                status,
+                &config.status_indicators,
+                GlyphKey::workspace(&config.active_endpoint_key, &workspace.workspace_id),
+            ),
             Style::default().fg(status_color(status, palette)),
         );
         hits.workspaces.push(WorkspaceHit {
@@ -206,7 +210,11 @@ pub(crate) fn render_collapsed_sidebar(
             rect.x.saturating_add(2),
             rect.y,
             rect.width.saturating_sub(2),
-            status_icon(agent.agent_status, &config.status_indicators),
+            status_icon_for(
+                agent.agent_status,
+                &config.status_indicators,
+                GlyphKey::agent(&config.active_endpoint_key, &pane_id),
+            ),
             Style::default().fg(status_color(agent.agent_status, palette)),
         );
         hits.agents.push((rect, pane_id));
@@ -538,6 +546,7 @@ fn render_spaces_section(
             rect,
             status,
             &config.status_indicators,
+            GlyphKey::workspace(&config.active_endpoint_key, &workspace.workspace_id),
             entry,
             rows,
             workspace.focused,
@@ -1058,6 +1067,7 @@ pub(in crate::client::shell) fn render_workspace_rows(
     area: Rect,
     status: crate::api::schema::AgentStatus,
     indicators: &super::StatusIndicators,
+    glyph_key: GlyphKey<'_>,
     entry: &WorkspaceEntry,
     rows: Vec<Vec<crate::ui::ResolvedToken>>,
     focused: bool,
@@ -1132,7 +1142,7 @@ pub(in crate::client::shell) fn render_workspace_rows(
             // Space rows have no tab token.
             false,
             (
-                status_icon(status, indicators),
+                status_icon_for(status, indicators, glyph_key),
                 Style::default().fg(status_color(status, palette)),
             ),
             Style::default().fg(status_color(status, palette)),

@@ -261,6 +261,7 @@ impl IconAnimation {
 pub(crate) struct StatusIndicators {
     pub(crate) style: crate::config::StatusIndicatorStyle,
     pub(crate) icons: crate::config::StatusIconsConfig,
+    stagger: bool,
     animation: IconAnimation,
 }
 
@@ -277,6 +278,7 @@ impl StatusIndicators {
         Self {
             style: config.ui.status_indicators,
             icons: config.ui.status_icons.clone(),
+            stagger: config.ui.status_icons.stagger,
             animation: IconAnimation::new(config.ui.status_icons.animation_interval()),
         }
     }
@@ -286,6 +288,23 @@ impl StatusIndicators {
     pub(crate) fn icon(&self, status: crate::api::schema::AgentStatus) -> Option<&str> {
         let glyph = self.icons.get(status, self.animation.frame())?;
         if self.icons.is_animated(status) {
+            self.animation.mark_drawn();
+        }
+        Some(glyph)
+    }
+
+    /// Like `icon`, but with `key`'s frame offset when `stagger` is on.
+    pub(crate) fn icon_for(
+        &self,
+        status: crate::api::schema::AgentStatus,
+        key: GlyphKey<'_>,
+    ) -> Option<&str> {
+        let animated = self.icons.is_animated(status);
+        let glyph = self.icons.get(
+            status,
+            staggered_frame(&self.animation, self.stagger && animated, key),
+        )?;
+        if animated {
             self.animation.mark_drawn();
         }
         Some(glyph)
@@ -319,18 +338,22 @@ pub(crate) struct RowStatusIcons {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SubagentRowIcons {
     pub(crate) icons: crate::config::SubagentStatusIconsConfig,
+    stagger: bool,
     animation: IconAnimation,
 }
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ShellRowIcons {
     pub(crate) icons: crate::config::ShellStatusIconsConfig,
+    stagger: bool,
     animation: IconAnimation,
 }
 
 impl SubagentRowIcons {
     /// The configured glyph for `state` at this set's frame, recording whether
     /// an animated glyph was drawn.
+    /// Unkeyed lookup; the sidebar draws through `icon_for`.
+    #[cfg(test)]
     pub(crate) fn icon(&self, state: crate::api::schema::SubagentStatus) -> Option<&str> {
         let glyph = self.icons.get(state, self.animation.frame())?;
         if self.icons.is_animated(state) {
@@ -338,15 +361,142 @@ impl SubagentRowIcons {
         }
         Some(glyph)
     }
+
+    /// Like `icon`, but with `key`'s frame offset when `stagger` is on.
+    pub(crate) fn icon_for(
+        &self,
+        state: crate::api::schema::SubagentStatus,
+        key: GlyphKey<'_>,
+    ) -> Option<&str> {
+        let animated = self.icons.is_animated(state);
+        let glyph = self.icons.get(
+            state,
+            staggered_frame(&self.animation, self.stagger && animated, key),
+        )?;
+        if animated {
+            self.animation.mark_drawn();
+        }
+        Some(glyph)
+    }
 }
 
 impl ShellRowIcons {
+    /// Unkeyed lookup; the sidebar draws through `icon_for`.
+    #[cfg(test)]
     pub(crate) fn icon(&self, state: crate::api::schema::BackgroundShellStatus) -> Option<&str> {
         let glyph = self.icons.get(state, self.animation.frame())?;
         if self.icons.is_animated(state) {
             self.animation.mark_drawn();
         }
         Some(glyph)
+    }
+
+    /// Like `icon`, but with `key`'s frame offset when `stagger` is on.
+    pub(crate) fn icon_for(
+        &self,
+        state: crate::api::schema::BackgroundShellStatus,
+        key: GlyphKey<'_>,
+    ) -> Option<&str> {
+        let animated = self.icons.is_animated(state);
+        let glyph = self.icons.get(
+            state,
+            staggered_frame(&self.animation, self.stagger && animated, key),
+        )?;
+        if animated {
+            self.animation.mark_drawn();
+        }
+        Some(glyph)
+    }
+}
+
+/// What a status glyph stands for, for keying its staggered frame offset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GlyphKind {
+    Agent,
+    Workspace,
+    Tab,
+    Subagent,
+    Shell,
+}
+
+/// Identity of one drawn status glyph: kind, owning server endpoint, and id.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct GlyphKey<'a> {
+    kind: GlyphKind,
+    endpoint: &'a str,
+    id: &'a str,
+}
+
+impl<'a> GlyphKey<'a> {
+    pub(crate) fn agent(endpoint: &'a str, pane_id: &'a str) -> Self {
+        Self {
+            kind: GlyphKind::Agent,
+            endpoint,
+            id: pane_id,
+        }
+    }
+
+    pub(crate) fn workspace(endpoint: &'a str, workspace_id: &'a str) -> Self {
+        Self {
+            kind: GlyphKind::Workspace,
+            endpoint,
+            id: workspace_id,
+        }
+    }
+
+    pub(crate) fn tab(endpoint: &'a str, tab_id: &'a str) -> Self {
+        Self {
+            kind: GlyphKind::Tab,
+            endpoint,
+            id: tab_id,
+        }
+    }
+
+    pub(crate) fn subagent(endpoint: &'a str, subagent_id: &'a str) -> Self {
+        Self {
+            kind: GlyphKind::Subagent,
+            endpoint,
+            id: subagent_id,
+        }
+    }
+
+    pub(crate) fn shell(endpoint: &'a str, shell_id: &'a str) -> Self {
+        Self {
+            kind: GlyphKind::Shell,
+            endpoint,
+            id: shell_id,
+        }
+    }
+
+    /// Stable frame offset: FNV-1a 64-bit over kind byte, endpoint, a 0xff
+    /// separator, then id. Allocation-free and identical across runs.
+    pub(crate) fn offset(&self) -> u64 {
+        const BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+        const PRIME: u64 = 0x0000_0100_0000_01b3;
+        let kind = match self.kind {
+            GlyphKind::Agent => 1u8,
+            GlyphKind::Workspace => 2,
+            GlyphKind::Tab => 3,
+            GlyphKind::Subagent => 4,
+            GlyphKind::Shell => 5,
+        };
+        [kind]
+            .iter()
+            .chain(self.endpoint.as_bytes())
+            .chain(&[0xff])
+            .chain(self.id.as_bytes())
+            .fold(BASIS, |hash, byte| {
+                (hash ^ u64::from(*byte)).wrapping_mul(PRIME)
+            })
+    }
+}
+
+/// The clock frame, shifted by `key`'s offset when staggering an animated glyph.
+fn staggered_frame(animation: &IconAnimation, stagger: bool, key: GlyphKey<'_>) -> u64 {
+    if stagger {
+        animation.frame().wrapping_add(key.offset())
+    } else {
+        animation.frame()
     }
 }
 
@@ -358,10 +508,12 @@ impl RowStatusIcons {
         Self {
             subagents: SubagentRowIcons {
                 icons: subagents.clone(),
+                stagger: config.ui.status_icons.stagger,
                 animation: IconAnimation::new(subagents.animation_interval(inherited)),
             },
             shells: ShellRowIcons {
                 icons: shells.clone(),
+                stagger: config.ui.status_icons.stagger,
                 animation: IconAnimation::new(shells.animation_interval(inherited)),
             },
         }
@@ -480,6 +632,17 @@ impl TabStatus {
 fn status_icon(status: crate::api::schema::AgentStatus, indicators: &StatusIndicators) -> &str {
     indicators
         .icon(status)
+        .unwrap_or_else(|| style_status_icon(status, indicators.style))
+}
+
+/// Keyed variant of `status_icon`: staggers animated glyphs by `key` when enabled.
+fn status_icon_for<'a>(
+    status: crate::api::schema::AgentStatus,
+    indicators: &'a StatusIndicators,
+    key: GlyphKey<'_>,
+) -> &'a str {
+    indicators
+        .icon_for(status, key)
         .unwrap_or_else(|| style_status_icon(status, indicators.style))
 }
 

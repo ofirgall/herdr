@@ -225,6 +225,8 @@ pub struct StatusIconsConfig {
     pub unknown: Option<StatusIconFrames>,
     /// Delay between animation frames in milliseconds; values below 16 are raised to 16. Default: 120.
     pub animation_interval_ms: u64,
+    /// Draw each animated status glyph at its own frame offset, keyed by the pane, workspace, tab, subagent or shell it stands for, instead of all in lockstep. Also applies to the subagent and shell status_icons tables. Default: false.
+    pub stagger: bool,
 }
 
 impl Default for StatusIconsConfig {
@@ -236,6 +238,7 @@ impl Default for StatusIconsConfig {
             idle: None,
             unknown: None,
             animation_interval_ms: DEFAULT_STATUS_ICON_ANIMATION_INTERVAL_MS,
+            stagger: false,
         }
     }
 }
@@ -1803,6 +1806,20 @@ idle = []
         assert_eq!(icons.get(AgentStatus::Done, 0), None);
         assert_eq!(icons.get(AgentStatus::Idle, 0), None);
         assert_eq!(icons.get(AgentStatus::Blocked, 0), None);
+    }
+
+    #[test]
+    fn status_icons_stagger_defaults_off_and_parses() {
+        assert!(!StatusIconsConfig::default().stagger);
+        assert!(!Config::default().ui.status_icons.stagger);
+
+        let config: Config = toml::from_str("[ui.status_icons]\nstagger = true\n").unwrap();
+        assert!(config.ui.status_icons.stagger);
+    }
+
+    #[test]
+    fn status_icons_stagger_rejects_non_boolean() {
+        assert!(toml::from_str::<Config>("[ui.status_icons]\nstagger = \"yes\"\n").is_err());
     }
 
     #[test]
