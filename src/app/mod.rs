@@ -3683,6 +3683,86 @@ mod tests {
     }
 
     #[test]
+    fn subagent_and_shell_status_colors_resolve_through_the_fallback_chain() {
+        use crate::api::schema::{BackgroundShellStatus as Shell, SubagentStatus as Sub};
+        use crate::terminal_theme::HostAppearance;
+        use ratatui::style::Color;
+        let palette = |toml: &str, appearance| {
+            let config: Config = toml::from_str(toml).unwrap();
+            let runtime = client_theme_runtime_from_config(&config);
+            client_palette_for_appearance(&runtime, appearance)
+        };
+        let base = state::Palette::catppuccin();
+        assert_eq!(base.subagent_status_color(Sub::Running), base.yellow);
+        assert_eq!(base.subagent_status_color(Sub::Done), base.teal);
+        assert_eq!(base.subagent_status_color(Sub::Interrupted), base.peach);
+        assert_eq!(base.shell_status_color(Shell::Running), base.yellow);
+        assert_eq!(base.shell_status_color(Shell::Done), base.teal);
+        assert_eq!(base.shell_status_color(Shell::Interrupted), base.peach);
+        assert_eq!(base.shell_status_color(Shell::Failed), base.red);
+        assert_eq!(base.shell_status_color(Shell::Killed), base.red);
+
+        let custom = "[theme]\nauto_switch = true\n[theme.custom]\nsubagent_running = \"#111111\"\nsubagent_done = \"#222222\"\nsubagent_interrupted = \"#333333\"\nshell_killed = \"#444444\"\nshell_failed = \"#555555\"\n[theme.custom.light]\nsubagent_done = \"#666666\"\nshell_running = \"#777777\"\nshell_interrupted = \"#888888\"\n";
+        let dark = palette(custom, HostAppearance::Dark);
+        assert_eq!(
+            dark.subagent_status_color(Sub::Running),
+            Color::Rgb(0x11, 0x11, 0x11)
+        );
+        assert_eq!(
+            dark.subagent_status_color(Sub::Done),
+            Color::Rgb(0x22, 0x22, 0x22)
+        );
+        assert_eq!(
+            dark.subagent_status_color(Sub::Interrupted),
+            Color::Rgb(0x33, 0x33, 0x33)
+        );
+        // Shell states fall back to the subagent colors.
+        assert_eq!(
+            dark.shell_status_color(Shell::Running),
+            Color::Rgb(0x11, 0x11, 0x11)
+        );
+        assert_eq!(
+            dark.shell_status_color(Shell::Done),
+            Color::Rgb(0x22, 0x22, 0x22)
+        );
+        assert_eq!(
+            dark.shell_status_color(Shell::Interrupted),
+            Color::Rgb(0x33, 0x33, 0x33)
+        );
+        // Killed and failed are independent and ignore the subagent colors.
+        assert_eq!(
+            dark.shell_status_color(Shell::Killed),
+            Color::Rgb(0x44, 0x44, 0x44)
+        );
+        assert_eq!(
+            dark.shell_status_color(Shell::Failed),
+            Color::Rgb(0x55, 0x55, 0x55)
+        );
+
+        let light = palette(custom, HostAppearance::Light);
+        assert_eq!(
+            light.subagent_status_color(Sub::Done),
+            Color::Rgb(0x66, 0x66, 0x66)
+        );
+        assert_eq!(
+            light.shell_status_color(Shell::Done),
+            Color::Rgb(0x66, 0x66, 0x66)
+        );
+        assert_eq!(
+            light.shell_status_color(Shell::Running),
+            Color::Rgb(0x77, 0x77, 0x77)
+        );
+        assert_eq!(
+            light.shell_status_color(Shell::Interrupted),
+            Color::Rgb(0x88, 0x88, 0x88)
+        );
+        assert_eq!(
+            light.subagent_status_color(Sub::Running),
+            Color::Rgb(0x11, 0x11, 0x11)
+        );
+    }
+
+    #[test]
     fn index_focused_theme_color_is_unset_by_default_and_follows_custom_overrides() {
         use crate::terminal_theme::HostAppearance;
         let palette = |toml: &str, appearance| {

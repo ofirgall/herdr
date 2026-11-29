@@ -3,10 +3,13 @@ mod rules;
 pub use rules::SidebarTokenRule;
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use crossterm::event::KeyModifiers;
 use serde::{Deserialize, Serialize};
 
+use super::model::{StatusIconFrames, MIN_STATUS_ICON_ANIMATION_INTERVAL_MS};
+use crate::api::schema::{BackgroundShellStatus, SubagentStatus};
 use crate::detect::Agent;
 
 const MAX_SIDEBAR_ROWS: usize = 16;
@@ -876,6 +879,8 @@ pub struct SidebarConfig {
     pub tree: SidebarTreeConfig,
     /// Glyphs of the subagent controls on agent children in the spaces sidebar.
     pub subagents: SubagentGlyphsConfig,
+    /// Prefix and status glyphs of the background shell rows in the spaces sidebar.
+    pub shells: ShellGlyphsConfig,
 }
 
 impl Default for SidebarConfig {
@@ -888,6 +893,7 @@ impl Default for SidebarConfig {
             token_link_underline: true,
             tree: SidebarTreeConfig::default(),
             subagents: SubagentGlyphsConfig::default(),
+            shells: ShellGlyphsConfig::default(),
         }
     }
 }
@@ -938,6 +944,10 @@ pub struct SubagentGlyphsConfig {
     pub expanded_icon: String,
     /// Chevron of an agent whose subagent rows are collapsed. Default: "▸".
     pub collapsed_icon: String,
+    /// Text drawn before each subagent row's description. Default: "" (none).
+    pub prefix: String,
+    /// Per-state status glyphs of subagent rows.
+    pub status_icons: SubagentStatusIconsConfig,
 }
 
 impl Default for SubagentGlyphsConfig {
@@ -946,7 +956,137 @@ impl Default for SubagentGlyphsConfig {
             history_icon: "↺".into(),
             expanded_icon: "▾".into(),
             collapsed_icon: "▸".into(),
+            prefix: String::new(),
+            status_icons: SubagentStatusIconsConfig::default(),
         }
+    }
+}
+
+/// Resolved delay between animation frames: `own` when set, else `inherited`,
+/// raised to the shared minimum.
+fn resolve_animation_interval(own: Option<u64>, inherited: Duration) -> Duration {
+    own.map_or(inherited, Duration::from_millis)
+        .max(Duration::from_millis(MIN_STATUS_ICON_ANIMATION_INTERVAL_MS))
+}
+
+/// Per-state glyphs of subagent rows. Each state takes one glyph or an array
+/// of frames; unset or empty states keep the default glyph.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct SubagentStatusIconsConfig {
+    /// Glyph or animation frames for running subagents. Default: unset (the agent working glyph).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub running: Option<StatusIconFrames>,
+    /// Glyph or animation frames for finished subagents. Default: unset (the agent done glyph).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub done: Option<StatusIconFrames>,
+    /// Glyph or animation frames for subagents interrupted by a resumed session. Default: unset ("!").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interrupted: Option<StatusIconFrames>,
+    /// Delay between animation frames in milliseconds; values below 16 are raised to 16. Default: unset (ui.status_icons.animation_interval_ms).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub animation_interval_ms: Option<u64>,
+}
+
+impl SubagentStatusIconsConfig {
+    fn frames(&self, state: SubagentStatus) -> Option<&StatusIconFrames> {
+        match state {
+            SubagentStatus::Running => &self.running,
+            SubagentStatus::Done => &self.done,
+            SubagentStatus::Interrupted => &self.interrupted,
+        }
+        .as_ref()
+    }
+
+    /// The configured glyph for `state` at animation `frame`; empty values count as unset.
+    pub fn get(&self, state: SubagentStatus, frame: u64) -> Option<&str> {
+        self.frames(state).and_then(|frames| frames.frame(frame))
+    }
+
+    /// Whether `state` cycles through more than one configured frame.
+    pub fn is_animated(&self, state: SubagentStatus) -> bool {
+        self.frames(state)
+            .is_some_and(StatusIconFrames::is_animated)
+    }
+
+    /// The frame delay: this table's own interval, else `inherited`, never
+    /// below the shared minimum.
+    pub fn animation_interval(&self, inherited: Duration) -> Duration {
+        resolve_animation_interval(self.animation_interval_ms, inherited)
+    }
+}
+
+/// Prefix and status glyphs of background shell rows.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct ShellGlyphsConfig {
+    /// Text drawn before each shell row's description. An empty value draws no marker. Default: "$ ".
+    pub prefix: String,
+    /// Per-state status glyphs of shell rows.
+    pub status_icons: ShellStatusIconsConfig,
+}
+
+impl Default for ShellGlyphsConfig {
+    fn default() -> Self {
+        Self {
+            prefix: "$ ".into(),
+            status_icons: ShellStatusIconsConfig::default(),
+        }
+    }
+}
+
+/// Per-state glyphs of background shell rows. Unset or empty states fall back
+/// to the subagent glyph of the matching state, then to the default glyph.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct ShellStatusIconsConfig {
+    /// Glyph or animation frames for running shells. Default: unset (the subagent running glyph).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub running: Option<StatusIconFrames>,
+    /// Glyph or animation frames for finished shells. Default: unset (the subagent done glyph).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub done: Option<StatusIconFrames>,
+    /// Glyph or animation frames for failed shells. Default: unset ("✗").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failed: Option<StatusIconFrames>,
+    /// Glyph or animation frames for killed shells. Default: unset ("✗").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub killed: Option<StatusIconFrames>,
+    /// Glyph or animation frames for shells interrupted by a resumed session. Default: unset (the subagent interrupted glyph).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interrupted: Option<StatusIconFrames>,
+    /// Delay between animation frames in milliseconds; values below 16 are raised to 16. Default: unset (ui.status_icons.animation_interval_ms).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub animation_interval_ms: Option<u64>,
+}
+
+impl ShellStatusIconsConfig {
+    fn frames(&self, state: BackgroundShellStatus) -> Option<&StatusIconFrames> {
+        match state {
+            BackgroundShellStatus::Running => &self.running,
+            BackgroundShellStatus::Done => &self.done,
+            BackgroundShellStatus::Failed => &self.failed,
+            BackgroundShellStatus::Killed => &self.killed,
+            BackgroundShellStatus::Interrupted => &self.interrupted,
+        }
+        .as_ref()
+    }
+
+    /// The configured glyph for `state` at animation `frame`; empty values count as unset.
+    pub fn get(&self, state: BackgroundShellStatus, frame: u64) -> Option<&str> {
+        self.frames(state).and_then(|frames| frames.frame(frame))
+    }
+
+    /// Whether `state` cycles through more than one configured frame.
+    pub fn is_animated(&self, state: BackgroundShellStatus) -> bool {
+        self.frames(state)
+            .is_some_and(StatusIconFrames::is_animated)
+    }
+
+    /// The frame delay: this table's own interval, else `inherited`, never
+    /// below the shared minimum.
+    pub fn animation_interval(&self, inherited: Duration) -> Duration {
+        resolve_animation_interval(self.animation_interval_ms, inherited)
     }
 }
 
@@ -1070,6 +1210,150 @@ mod tests {
         assert_eq!(config.subagents.history_icon, "H");
         assert_eq!(config.subagents.expanded_icon, "▾");
         assert_eq!(config.subagents.collapsed_icon, "+");
+    }
+
+    #[test]
+    fn subagent_row_glyph_defaults_are_unset() {
+        let config = SidebarConfig::default();
+        assert_eq!(config.subagents.prefix, "");
+        assert_eq!(config.subagents.status_icons, Default::default());
+        assert_eq!(config.shells.prefix, "$ ");
+        assert_eq!(config.shells.status_icons, Default::default());
+        for state in [
+            SubagentStatus::Running,
+            SubagentStatus::Done,
+            SubagentStatus::Interrupted,
+        ] {
+            assert_eq!(config.subagents.status_icons.get(state, 0), None);
+            assert!(!config.subagents.status_icons.is_animated(state));
+        }
+    }
+
+    #[test]
+    fn subagent_status_icons_take_strings_and_arrays() {
+        let config = toml::from_str::<SidebarConfig>(
+            "[subagents]\nprefix = \"@ \"\n[subagents.status_icons]\nrunning = [\"a\", \"b\", \"c\"]\ndone = \"✓\"\n",
+        )
+        .unwrap();
+        let icons = &config.subagents.status_icons;
+        assert_eq!(config.subagents.prefix, "@ ");
+        assert_eq!(icons.get(SubagentStatus::Running, 0), Some("a"));
+        assert_eq!(icons.get(SubagentStatus::Running, 4), Some("b"));
+        assert!(icons.is_animated(SubagentStatus::Running));
+        assert_eq!(icons.get(SubagentStatus::Done, 7), Some("✓"));
+        assert!(!icons.is_animated(SubagentStatus::Done));
+        assert_eq!(icons.get(SubagentStatus::Interrupted, 0), None);
+    }
+
+    #[test]
+    fn subagent_and_shell_status_icons_count_empty_values_as_unset() {
+        let config = toml::from_str::<SidebarConfig>(
+            "[subagents.status_icons]\nrunning = \"\"\ndone = []\ninterrupted = [\"\", \"\"]\n[shells.status_icons]\nfailed = \"\"\nkilled = [\"\"]\n",
+        )
+        .unwrap();
+        for state in [
+            SubagentStatus::Running,
+            SubagentStatus::Done,
+            SubagentStatus::Interrupted,
+        ] {
+            assert_eq!(config.subagents.status_icons.get(state, 0), None);
+            assert!(!config.subagents.status_icons.is_animated(state));
+        }
+        for state in [BackgroundShellStatus::Failed, BackgroundShellStatus::Killed] {
+            assert_eq!(config.shells.status_icons.get(state, 0), None);
+            assert!(!config.shells.status_icons.is_animated(state));
+        }
+        let mixed =
+            toml::from_str::<SidebarConfig>("[subagents.status_icons]\nrunning = [\"\", \"x\"]\n")
+                .unwrap();
+        assert_eq!(
+            mixed.subagents.status_icons.get(SubagentStatus::Running, 3),
+            Some("x")
+        );
+        assert!(!mixed
+            .subagents
+            .status_icons
+            .is_animated(SubagentStatus::Running));
+    }
+
+    #[test]
+    fn non_string_status_icon_values_are_rejected() {
+        assert!(
+            toml::from_str::<SidebarConfig>("[subagents.status_icons]\nrunning = 5\n").is_err()
+        );
+        assert!(toml::from_str::<SidebarConfig>("[shells.status_icons]\nkilled = 5\n").is_err());
+        assert!(toml::from_str::<SidebarConfig>("[shells.status_icons]\ndone = [1, 2]\n").is_err());
+    }
+
+    #[test]
+    fn shell_prefix_defaults_and_can_be_emptied() {
+        let config = toml::from_str::<SidebarConfig>("[shells]\nprefix = \"\"\n").unwrap();
+        assert_eq!(config.shells.prefix, "");
+        let config = toml::from_str::<SidebarConfig>("[shells]\nprefix = \"> \"\n").unwrap();
+        assert_eq!(config.shells.prefix, "> ");
+        let config =
+            toml::from_str::<SidebarConfig>("[shells.status_icons]\ndone = \"d\"\n").unwrap();
+        assert_eq!(config.shells.prefix, "$ ");
+    }
+
+    #[test]
+    fn each_shell_status_icon_parses() {
+        let config = toml::from_str::<SidebarConfig>(
+            "[shells.status_icons]\nrunning = [\"r1\", \"r2\"]\ndone = \"d\"\nfailed = \"f\"\nkilled = \"k\"\ninterrupted = \"i\"\n",
+        )
+        .unwrap();
+        let icons = &config.shells.status_icons;
+        assert_eq!(icons.get(BackgroundShellStatus::Running, 1), Some("r2"));
+        assert!(icons.is_animated(BackgroundShellStatus::Running));
+        assert_eq!(icons.get(BackgroundShellStatus::Done, 0), Some("d"));
+        assert_eq!(icons.get(BackgroundShellStatus::Failed, 0), Some("f"));
+        assert_eq!(icons.get(BackgroundShellStatus::Killed, 0), Some("k"));
+        assert_eq!(icons.get(BackgroundShellStatus::Interrupted, 0), Some("i"));
+        assert!(!icons.is_animated(BackgroundShellStatus::Killed));
+    }
+
+    #[test]
+    fn row_status_icon_interval_is_own_inherited_or_floored() {
+        let inherited = Duration::from_millis(120);
+        let config = toml::from_str::<SidebarConfig>(
+            "[subagents.status_icons]\nanimation_interval_ms = 200\n[shells.status_icons]\nanimation_interval_ms = 1\n",
+        )
+        .unwrap();
+        assert_eq!(
+            config.subagents.status_icons.animation_interval(inherited),
+            Duration::from_millis(200)
+        );
+        assert_eq!(
+            config.shells.status_icons.animation_interval(inherited),
+            Duration::from_millis(MIN_STATUS_ICON_ANIMATION_INTERVAL_MS)
+        );
+        let unset = SidebarConfig::default();
+        assert_eq!(
+            unset.subagents.status_icons.animation_interval(inherited),
+            inherited
+        );
+        assert_eq!(
+            unset
+                .shells
+                .status_icons
+                .animation_interval(Duration::from_millis(2)),
+            Duration::from_millis(MIN_STATUS_ICON_ANIMATION_INTERVAL_MS)
+        );
+    }
+
+    #[test]
+    fn row_glyph_config_serializes_status_icons() {
+        let config = toml::from_str::<SidebarConfig>(
+            "[subagents.status_icons]\nrunning = [\"a\", \"b\"]\ndone = \"d\"\n",
+        )
+        .unwrap();
+        let json = serde_json::to_value(&config).unwrap();
+        assert_eq!(
+            json["subagents"]["status_icons"]["running"],
+            serde_json::json!(["a", "b"])
+        );
+        assert_eq!(json["subagents"]["status_icons"]["done"], "d");
+        assert_eq!(json["shells"]["prefix"], "$ ");
     }
 
     #[test]

@@ -104,6 +104,22 @@ pub struct Palette {
     /// Optional color for an agent's subagent expand/collapse chevron. Falls
     /// back to `accent`.
     pub subagent_chevron: Option<Color>,
+    /// Optional status glyph color for running subagents. Falls back to the agent working status color.
+    pub subagent_running: Option<Color>,
+    /// Optional status glyph color for finished subagents. Falls back to the agent done status color.
+    pub subagent_done: Option<Color>,
+    /// Optional status glyph color for interrupted subagents. Falls back to `peach`.
+    pub subagent_interrupted: Option<Color>,
+    /// Optional status glyph color for running background shells. Falls back to `subagent_running`.
+    pub shell_running: Option<Color>,
+    /// Optional status glyph color for finished background shells. Falls back to `subagent_done`.
+    pub shell_done: Option<Color>,
+    /// Optional status glyph color for failed background shells. Falls back to `red`.
+    pub shell_failed: Option<Color>,
+    /// Optional status glyph color for killed background shells. Falls back to `red`.
+    pub shell_killed: Option<Color>,
+    /// Optional status glyph color for interrupted background shells. Falls back to `subagent_interrupted`.
+    pub shell_interrupted: Option<Color>,
 }
 
 impl Palette {
@@ -158,6 +174,53 @@ impl Palette {
         self.subagent_chevron.unwrap_or(self.accent)
     }
 
+    /// The color of an agent status.
+    pub fn agent_status_color(&self, status: crate::api::schema::AgentStatus) -> Color {
+        use crate::api::schema::AgentStatus;
+        match status {
+            AgentStatus::Working => self.yellow,
+            AgentStatus::Blocked => self.red,
+            AgentStatus::Done => self.teal,
+            AgentStatus::Idle => self.green,
+            AgentStatus::Unknown => self.overlay0,
+        }
+    }
+
+    /// Status glyph color of a subagent row. Unset tokens fall back to the
+    /// agent status colors and `peach` for interrupted.
+    pub fn subagent_status_color(&self, state: crate::api::schema::SubagentStatus) -> Color {
+        use crate::api::schema::{AgentStatus, SubagentStatus};
+        match state {
+            SubagentStatus::Running => self
+                .subagent_running
+                .unwrap_or_else(|| self.agent_status_color(AgentStatus::Working)),
+            SubagentStatus::Done => self
+                .subagent_done
+                .unwrap_or_else(|| self.agent_status_color(AgentStatus::Done)),
+            SubagentStatus::Interrupted => self.subagent_interrupted.unwrap_or(self.peach),
+        }
+    }
+
+    /// Status glyph color of a background shell row: the shell token, else
+    /// (running, done, interrupted) the matching subagent color, else `red`
+    /// for failed and killed.
+    pub fn shell_status_color(&self, state: crate::api::schema::BackgroundShellStatus) -> Color {
+        use crate::api::schema::{BackgroundShellStatus, SubagentStatus};
+        match state {
+            BackgroundShellStatus::Running => self
+                .shell_running
+                .unwrap_or_else(|| self.subagent_status_color(SubagentStatus::Running)),
+            BackgroundShellStatus::Done => self
+                .shell_done
+                .unwrap_or_else(|| self.subagent_status_color(SubagentStatus::Done)),
+            BackgroundShellStatus::Interrupted => self
+                .shell_interrupted
+                .unwrap_or_else(|| self.subagent_status_color(SubagentStatus::Interrupted)),
+            BackgroundShellStatus::Failed => self.shell_failed.unwrap_or(self.red),
+            BackgroundShellStatus::Killed => self.shell_killed.unwrap_or(self.red),
+        }
+    }
+
     /// This palette with `tab` swapped for `tab_focused`, for the focused
     /// agent's rows; `None` when `tab_focused` is unset (it falls back to `tab`),
     /// so callers clone only when it is set.
@@ -201,6 +264,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -237,6 +308,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -273,6 +352,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -309,6 +396,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -345,6 +440,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -381,6 +484,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -417,6 +528,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -453,6 +572,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -489,6 +616,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -525,6 +660,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -561,6 +704,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -597,6 +748,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -633,6 +792,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -669,6 +836,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -705,6 +880,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -741,6 +924,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -777,6 +968,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -813,6 +1012,14 @@ impl Palette {
             subagent_history_icon: None,
             subagent_history_icon_active: None,
             subagent_chevron: None,
+            subagent_running: None,
+            subagent_done: None,
+            subagent_interrupted: None,
+            shell_running: None,
+            shell_done: None,
+            shell_failed: None,
+            shell_killed: None,
+            shell_interrupted: None,
         }
     }
 
@@ -934,6 +1141,30 @@ impl Palette {
         if let Some(c) = &custom.subagent_chevron {
             self.subagent_chevron = Some(parse_color(c));
         }
+        if let Some(c) = &custom.subagent_running {
+            self.subagent_running = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.subagent_done {
+            self.subagent_done = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.subagent_interrupted {
+            self.subagent_interrupted = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.shell_running {
+            self.shell_running = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.shell_done {
+            self.shell_done = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.shell_failed {
+            self.shell_failed = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.shell_killed {
+            self.shell_killed = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.shell_interrupted {
+            self.shell_interrupted = Some(parse_color(c));
+        }
         self
     }
 
@@ -1028,6 +1259,30 @@ impl Palette {
         }
         if let Some(c) = &custom.subagent_chevron {
             self.subagent_chevron = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.subagent_running {
+            self.subagent_running = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.subagent_done {
+            self.subagent_done = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.subagent_interrupted {
+            self.subagent_interrupted = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.shell_running {
+            self.shell_running = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.shell_done {
+            self.shell_done = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.shell_failed {
+            self.shell_failed = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.shell_killed {
+            self.shell_killed = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.shell_interrupted {
+            self.shell_interrupted = Some(parse_color(c));
         }
         self
     }

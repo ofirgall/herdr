@@ -130,6 +130,14 @@ pub struct CustomThemeColors {
     pub subagent_history_icon: Option<String>,
     pub subagent_history_icon_active: Option<String>,
     pub subagent_chevron: Option<String>,
+    pub subagent_running: Option<String>,
+    pub subagent_done: Option<String>,
+    pub subagent_interrupted: Option<String>,
+    pub shell_running: Option<String>,
+    pub shell_done: Option<String>,
+    pub shell_failed: Option<String>,
+    pub shell_killed: Option<String>,
+    pub shell_interrupted: Option<String>,
     /// Overrides applied when `auto_switch` selects a light appearance.
     pub light: Option<ModeThemeColors>,
     /// Overrides applied when `auto_switch` selects a dark appearance.
@@ -170,6 +178,14 @@ pub struct ModeThemeColors {
     pub subagent_history_icon: Option<String>,
     pub subagent_history_icon_active: Option<String>,
     pub subagent_chevron: Option<String>,
+    pub subagent_running: Option<String>,
+    pub subagent_done: Option<String>,
+    pub subagent_interrupted: Option<String>,
+    pub shell_running: Option<String>,
+    pub shell_done: Option<String>,
+    pub shell_failed: Option<String>,
+    pub shell_killed: Option<String>,
+    pub shell_interrupted: Option<String>,
 }
 
 /// Parse a color string into a ratatui Color.

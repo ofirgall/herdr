@@ -245,6 +245,54 @@
           "description": "Color for the chevron that expands or collapses an agent's subagent rows in the spaces sidebar. Falls back to theme.custom.accent. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
         },
         {
+          "key": "theme.custom.subagent_running",
+          "type": "color",
+          "default": "unset",
+          "description": "Color for the status glyph of running subagent rows. Falls back to the agent working status color. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.subagent_done",
+          "type": "color",
+          "default": "unset",
+          "description": "Color for the status glyph of finished subagent rows. Falls back to the agent done status color. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.subagent_interrupted",
+          "type": "color",
+          "default": "unset",
+          "description": "Color for the status glyph of interrupted subagent rows. Falls back to peach. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.shell_running",
+          "type": "color",
+          "default": "unset",
+          "description": "Color for the status glyph of running background shell rows. Falls back to subagent_running. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.shell_done",
+          "type": "color",
+          "default": "unset",
+          "description": "Color for the status glyph of finished background shell rows. Falls back to subagent_done. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.shell_failed",
+          "type": "color",
+          "default": "unset",
+          "description": "Color for the status glyph of failed background shell rows. Falls back to red. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.shell_killed",
+          "type": "color",
+          "default": "unset",
+          "description": "Color for the status glyph of killed background shell rows. Falls back to red. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.shell_interrupted",
+          "type": "color",
+          "default": "unset",
+          "description": "Color for the status glyph of interrupted background shell rows. Falls back to subagent_interrupted. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
           "key": "theme.custom.light.accent",
           "type": "color",
           "default": "unset",
@@ -423,6 +471,54 @@
           "type": "color",
           "default": "unset",
           "description": "Override the subagent_chevron color token when auto_switch selects a light appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.light.subagent_running",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the subagent_running color token when auto_switch selects a light appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.light.subagent_done",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the subagent_done color token when auto_switch selects a light appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.light.subagent_interrupted",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the subagent_interrupted color token when auto_switch selects a light appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.light.shell_running",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the shell_running color token when auto_switch selects a light appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.light.shell_done",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the shell_done color token when auto_switch selects a light appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.light.shell_failed",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the shell_failed color token when auto_switch selects a light appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.light.shell_killed",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the shell_killed color token when auto_switch selects a light appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.light.shell_interrupted",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the shell_interrupted color token when auto_switch selects a light appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
         },
         {
           "key": "theme.custom.dark.accent",
@@ -615,6 +711,54 @@
           "type": "color",
           "default": "unset",
           "description": "Override the subagent_chevron color token when auto_switch selects a dark appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.dark.subagent_running",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the subagent_running color token when auto_switch selects a dark appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.dark.subagent_done",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the subagent_done color token when auto_switch selects a dark appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.dark.subagent_interrupted",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the subagent_interrupted color token when auto_switch selects a dark appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.dark.shell_running",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the shell_running color token when auto_switch selects a dark appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.dark.shell_done",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the shell_done color token when auto_switch selects a dark appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.dark.shell_failed",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the shell_failed color token when auto_switch selects a dark appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.dark.shell_killed",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the shell_killed color token when auto_switch selects a dark appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
+        },
+        {
+          "key": "theme.custom.dark.shell_interrupted",
+          "type": "color",
+          "default": "unset",
+          "description": "Override the shell_interrupted color token when auto_switch selects a dark appearance. Applied after theme.custom. Accepts hex, named colors, rgb(r,g,b), or reset aliases."
         },
         {
           "key": "terminal.shell_mode",
@@ -1437,6 +1581,78 @@
           "type": "string",
           "default": "\"\u25b8\"",
           "description": "Chevron of an agent whose subagent rows are collapsed in the spaces sidebar. One column; shorter values are padded with a space and longer ones cut."
+        },
+        {
+          "key": "ui.sidebar.subagents.prefix",
+          "type": "string",
+          "default": "\"\"",
+          "description": "Text drawn before each subagent row's description in the spaces sidebar, in the row's text style. Empty draws nothing. Truncates together with the text it leads."
+        },
+        {
+          "key": "ui.sidebar.subagents.status_icons.running",
+          "type": "string or list of strings",
+          "default": "unset",
+          "description": "Glyph for running subagent rows. A list of glyphs animates through its frames. Unset or empty keeps the agent working glyph (ui.status_icons.working, including its frames)."
+        },
+        {
+          "key": "ui.sidebar.subagents.status_icons.done",
+          "type": "string or list of strings",
+          "default": "unset",
+          "description": "Glyph for finished subagent rows. A list of glyphs animates through its frames. Unset or empty keeps the agent done glyph (ui.status_icons.done)."
+        },
+        {
+          "key": "ui.sidebar.subagents.status_icons.interrupted",
+          "type": "string or list of strings",
+          "default": "unset",
+          "description": "Glyph for subagent rows interrupted by a resumed session (history view). A list of glyphs animates through its frames. Unset or empty keeps \"!\"."
+        },
+        {
+          "key": "ui.sidebar.subagents.status_icons.animation_interval_ms",
+          "type": "integer",
+          "default": "unset",
+          "description": "Delay between animation frames in milliseconds for the subagent row glyphs; values below 16 are raised to 16. Unset uses ui.status_icons.animation_interval_ms."
+        },
+        {
+          "key": "ui.sidebar.shells.prefix",
+          "type": "string",
+          "default": "\"$ \"",
+          "description": "Text drawn before each background shell row's description in the spaces sidebar. An empty value draws no marker. Truncates together with the text it leads."
+        },
+        {
+          "key": "ui.sidebar.shells.status_icons.running",
+          "type": "string or list of strings",
+          "default": "unset",
+          "description": "Glyph for running background shell rows. A list of glyphs animates through its frames. Unset or empty falls back to ui.sidebar.subagents.status_icons.running."
+        },
+        {
+          "key": "ui.sidebar.shells.status_icons.done",
+          "type": "string or list of strings",
+          "default": "unset",
+          "description": "Glyph for finished background shell rows. A list of glyphs animates through its frames. Unset or empty falls back to ui.sidebar.subagents.status_icons.done."
+        },
+        {
+          "key": "ui.sidebar.shells.status_icons.failed",
+          "type": "string or list of strings",
+          "default": "unset",
+          "description": "Glyph for failed background shell rows. A list of glyphs animates through its frames. Unset or empty draws \"\u2717\"."
+        },
+        {
+          "key": "ui.sidebar.shells.status_icons.killed",
+          "type": "string or list of strings",
+          "default": "unset",
+          "description": "Glyph for killed background shell rows. A list of glyphs animates through its frames. Unset or empty draws \"\u2717\"."
+        },
+        {
+          "key": "ui.sidebar.shells.status_icons.interrupted",
+          "type": "string or list of strings",
+          "default": "unset",
+          "description": "Glyph for background shell rows interrupted by a resumed session (history view). A list of glyphs animates through its frames. Unset or empty falls back to ui.sidebar.subagents.status_icons.interrupted."
+        },
+        {
+          "key": "ui.sidebar.shells.status_icons.animation_interval_ms",
+          "type": "integer",
+          "default": "unset",
+          "description": "Delay between animation frames in milliseconds for the shell row glyphs; values below 16 are raised to 16. Unset uses ui.status_icons.animation_interval_ms."
         },
         {
           "key": "ui.sidebar.agents.enabled",

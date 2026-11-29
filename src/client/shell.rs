@@ -178,18 +178,90 @@ fn pane_surface_topology_signature(surface: &PaneSurfaceFrame) -> u64 {
     hash
 }
 
+/// The clock of one set of animated glyphs: a frame counter advanced from an
+/// epoch at a fixed interval, running only while the last composed screen
+/// drew an animated glyph from its set.
+#[derive(Debug, Clone)]
+pub(crate) struct IconAnimation {
+    frame: u64,
+    interval: std::time::Duration,
+    /// Set while composing when an animated glyph is drawn, so animation only
+    /// repaints while one is on screen.
+    drew_animated: std::cell::Cell<bool>,
+    epoch: Option<std::time::Instant>,
+}
+
+impl Default for IconAnimation {
+    fn default() -> Self {
+        Self::new(crate::config::StatusIconsConfig::default().animation_interval())
+    }
+}
+
+impl IconAnimation {
+    pub(crate) fn new(interval: std::time::Duration) -> Self {
+        Self {
+            frame: 0,
+            interval,
+            drew_animated: std::cell::Cell::new(false),
+            epoch: None,
+        }
+    }
+
+    /// The current animation frame index.
+    pub(crate) fn frame(&self) -> u64 {
+        self.frame
+    }
+
+    /// Records that an animated glyph of this set is on screen.
+    pub(crate) fn mark_drawn(&self) {
+        self.drew_animated.set(true);
+    }
+
+    pub(crate) fn begin_compose(&self) {
+        self.drew_animated.set(false);
+    }
+
+    /// When the next frame is due, if the last composed screen showed an animated glyph.
+    pub(crate) fn next_frame_deadline(
+        &self,
+        now: std::time::Instant,
+    ) -> Option<std::time::Instant> {
+        if !self.drew_animated.get() {
+            return None;
+        }
+        let Some(epoch) = self.epoch else {
+            return Some(now + self.interval);
+        };
+        let next = u32::try_from(self.frame.saturating_add(1)).unwrap_or(u32::MAX);
+        epoch.checked_add(self.interval.saturating_mul(next))
+    }
+
+    /// Advance to the frame for `now`. Returns true when the visible glyphs change.
+    pub(crate) fn tick(&mut self, now: std::time::Instant) -> bool {
+        if !self.drew_animated.get() {
+            // Nothing animated is on screen: restart the clock when one appears.
+            self.epoch = None;
+            return false;
+        }
+        let epoch = *self.epoch.get_or_insert(now);
+        let interval_ms = self.interval.as_millis().max(1);
+        let frame = u64::try_from(now.saturating_duration_since(epoch).as_millis() / interval_ms)
+            .unwrap_or(u64::MAX);
+        if frame == self.frame {
+            return false;
+        }
+        self.frame = frame;
+        true
+    }
+}
+
 /// The client's agent status glyph settings: a built-in style plus per-state overrides,
 /// with the current animation frame for overrides that list several glyphs.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct StatusIndicators {
     pub(crate) style: crate::config::StatusIndicatorStyle,
     pub(crate) icons: crate::config::StatusIconsConfig,
-    /// Animation frame index, advanced by `ClientShell::tick_status_icon_animation`.
-    pub(crate) frame: u64,
-    /// Set while composing when an animated glyph is drawn, so animation only
-    /// repaints while one is on screen.
-    drew_animated: std::cell::Cell<bool>,
-    animation_epoch: Option<std::time::Instant>,
+    animation: IconAnimation,
 }
 
 impl PartialEq for StatusIndicators {
@@ -205,22 +277,22 @@ impl StatusIndicators {
         Self {
             style: config.ui.status_indicators,
             icons: config.ui.status_icons.clone(),
-            ..Self::default()
+            animation: IconAnimation::new(config.ui.status_icons.animation_interval()),
         }
     }
 
     /// The configured override for `status` at the current frame, recording
     /// whether an animated glyph was drawn.
     pub(crate) fn icon(&self, status: crate::api::schema::AgentStatus) -> Option<&str> {
-        let glyph = self.icons.get(status, self.frame)?;
+        let glyph = self.icons.get(status, self.animation.frame())?;
         if self.icons.is_animated(status) {
-            self.drew_animated.set(true);
+            self.animation.mark_drawn();
         }
         Some(glyph)
     }
 
     pub(crate) fn begin_compose(&self) {
-        self.drew_animated.set(false);
+        self.animation.begin_compose();
     }
 
     /// When the next frame is due, if the last composed screen showed an animated glyph.
@@ -228,33 +300,96 @@ impl StatusIndicators {
         &self,
         now: std::time::Instant,
     ) -> Option<std::time::Instant> {
-        if !self.drew_animated.get() {
-            return None;
-        }
-        let interval = self.icons.animation_interval();
-        let Some(epoch) = self.animation_epoch else {
-            return Some(now + interval);
-        };
-        let next = u32::try_from(self.frame.saturating_add(1)).unwrap_or(u32::MAX);
-        epoch.checked_add(interval.saturating_mul(next))
+        self.animation.next_frame_deadline(now)
     }
 
     /// Advance to the frame for `now`. Returns true when the visible glyphs change.
     pub(crate) fn tick(&mut self, now: std::time::Instant) -> bool {
-        if !self.drew_animated.get() {
-            // Nothing animated is on screen: restart the clock when one appears.
-            self.animation_epoch = None;
-            return false;
+        self.animation.tick(now)
+    }
+}
+
+/// Resolved subagent and shell row glyph sets with their own animation clocks.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct RowStatusIcons {
+    pub(crate) subagents: SubagentRowIcons,
+    pub(crate) shells: ShellRowIcons,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SubagentRowIcons {
+    pub(crate) icons: crate::config::SubagentStatusIconsConfig,
+    animation: IconAnimation,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ShellRowIcons {
+    pub(crate) icons: crate::config::ShellStatusIconsConfig,
+    animation: IconAnimation,
+}
+
+impl SubagentRowIcons {
+    /// The configured glyph for `state` at this set's frame, recording whether
+    /// an animated glyph was drawn.
+    pub(crate) fn icon(&self, state: crate::api::schema::SubagentStatus) -> Option<&str> {
+        let glyph = self.icons.get(state, self.animation.frame())?;
+        if self.icons.is_animated(state) {
+            self.animation.mark_drawn();
         }
-        let epoch = *self.animation_epoch.get_or_insert(now);
-        let interval_ms = self.icons.animation_interval().as_millis().max(1);
-        let frame = u64::try_from(now.saturating_duration_since(epoch).as_millis() / interval_ms)
-            .unwrap_or(u64::MAX);
-        if frame == self.frame {
-            return false;
+        Some(glyph)
+    }
+}
+
+impl ShellRowIcons {
+    pub(crate) fn icon(&self, state: crate::api::schema::BackgroundShellStatus) -> Option<&str> {
+        let glyph = self.icons.get(state, self.animation.frame())?;
+        if self.icons.is_animated(state) {
+            self.animation.mark_drawn();
         }
-        self.frame = frame;
-        true
+        Some(glyph)
+    }
+}
+
+impl RowStatusIcons {
+    pub(crate) fn from_config(config: &crate::config::Config) -> Self {
+        let inherited = config.ui.status_icons.animation_interval();
+        let subagents = &config.ui.sidebar.subagents.status_icons;
+        let shells = &config.ui.sidebar.shells.status_icons;
+        Self {
+            subagents: SubagentRowIcons {
+                icons: subagents.clone(),
+                animation: IconAnimation::new(subagents.animation_interval(inherited)),
+            },
+            shells: ShellRowIcons {
+                icons: shells.clone(),
+                animation: IconAnimation::new(shells.animation_interval(inherited)),
+            },
+        }
+    }
+
+    pub(crate) fn begin_compose(&self) {
+        self.subagents.animation.begin_compose();
+        self.shells.animation.begin_compose();
+    }
+
+    /// Advance both clocks. Returns true when either changed frame.
+    pub(crate) fn tick(&mut self, now: std::time::Instant) -> bool {
+        let subagents = self.subagents.animation.tick(now);
+        let shells = self.shells.animation.tick(now);
+        subagents || shells
+    }
+
+    /// The earlier of the two clocks' next frame deadlines.
+    pub(crate) fn next_frame_deadline(
+        &self,
+        now: std::time::Instant,
+    ) -> Option<std::time::Instant> {
+        self.subagents
+            .animation
+            .next_frame_deadline(now)
+            .into_iter()
+            .chain(self.shells.animation.next_frame_deadline(now))
+            .min()
     }
 }
 
@@ -399,14 +534,7 @@ fn status_color(
     status: crate::api::schema::AgentStatus,
     palette: &Palette,
 ) -> ratatui::style::Color {
-    use crate::api::schema::AgentStatus;
-    match status {
-        AgentStatus::Working => palette.yellow,
-        AgentStatus::Blocked => palette.red,
-        AgentStatus::Done => palette.teal,
-        AgentStatus::Idle => palette.green,
-        AgentStatus::Unknown => palette.overlay0,
-    }
+    palette.agent_status_color(status)
 }
 
 fn panel_contrast_fg(palette: &Palette) -> ratatui::style::Color {

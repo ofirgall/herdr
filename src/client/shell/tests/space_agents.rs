@@ -2785,6 +2785,7 @@ fn subagent_glyphs_and_theme_tokens_restyle_the_history_icon_and_chevron() {
             history_icon: "Hx".into(),
             expanded_icon: "v".into(),
             collapsed_icon: ">".into(),
+            ..Default::default()
         },
     );
     let icon = Color::Rgb(0x11, 0x22, 0x33);
@@ -3200,4 +3201,253 @@ fn agents_without_subagents_or_shells_are_unchanged_by_shell_rows() {
     assert!(!rows.iter().any(|r| r.contains("shells")));
     assert!(state.hits.subagent_toggles.is_empty());
     assert!(state.hits.shell_folds.is_empty());
+}
+
+/// A state with one subagent per state and one shell per state under `pane_a`,
+/// built from `toml` config text.
+fn row_glyph_state(toml: &str) -> ClientShellState {
+    let mut config: Config = toml::from_str(toml).expect("config");
+    config.ui.sidebar.spaces.agents = SpaceAgentsMode::Expanded;
+    let mut snapshot = agents_snapshot();
+    set_subagents(
+        &mut snapshot,
+        "pane_a",
+        vec![
+            timed_sub("r", Sub::Running, "ur", Some(1_000), None),
+            timed_sub("d", Sub::Done, "ud", Some(1_000), Some(1_010)),
+            timed_sub("i", Sub::Interrupted, "ui", Some(1_000), Some(1_020)),
+        ],
+        vec![],
+    );
+    set_shells(
+        &mut snapshot,
+        "pane_a",
+        vec![
+            shell("a", Shell::Running, "sr", Some(1_000), None),
+            shell("b", Shell::Done, "sd", Some(1_000), Some(1_010)),
+            shell("c", Shell::Failed, "sf", Some(1_000), Some(1_010)),
+            shell("d", Shell::Killed, "sk", Some(1_000), Some(1_010)),
+            shell("e", Shell::Interrupted, "si", Some(1_000), Some(1_020)),
+        ],
+        vec![],
+    );
+    let mut state = state_with(ClientShellConfig::from_config(&config), snapshot);
+    state.config.subagent_clock.fixed_ms = Some(1_134_000);
+    state
+}
+
+/// The two cells before `text` on its sidebar row: the status glyph (symbol
+/// and foreground) and the separator.
+fn glyph_before(
+    state: &mut ClientShellState,
+    text: &str,
+) -> (String, Option<ratatui::style::Color>) {
+    let rows = tall_rows(state);
+    let y = row_index(&rows, text);
+    let x = col(&rows[y], text) - 2;
+    let frame = state.compose(106, 60).expect("frame");
+    let buffer = frame.to_ratatui_buffer().expect("buffer");
+    let cell = &buffer[(x as u16, y as u16)];
+    (cell.symbol().to_owned(), cell.fg.into())
+}
+
+fn row_text(state: &mut ClientShellState, needle: &str) -> String {
+    let rows = tall_rows(state);
+    rows[row_index(&rows, needle)].clone()
+}
+
+#[test]
+fn unset_row_glyphs_and_colors_match_the_previous_defaults() {
+    let mut state = row_glyph_state("");
+    let palette = state.config.palette.clone();
+    assert_eq!(
+        glyph_before(&mut state, "ur"),
+        ("●".to_owned(), Some(palette.yellow))
+    );
+    assert_eq!(
+        glyph_before(&mut state, "ud"),
+        ("●".to_owned(), Some(palette.teal))
+    );
+    assert_eq!(
+        glyph_before(&mut state, "ui"),
+        ("!".to_owned(), Some(palette.peach))
+    );
+    assert_eq!(
+        glyph_before(&mut state, "$ sr"),
+        ("●".to_owned(), Some(palette.yellow))
+    );
+    assert_eq!(
+        glyph_before(&mut state, "$ sf"),
+        ("✗".to_owned(), Some(palette.red))
+    );
+    assert_eq!(
+        glyph_before(&mut state, "$ sk"),
+        ("✗".to_owned(), Some(palette.red))
+    );
+    assert_eq!(
+        glyph_before(&mut state, "$ si"),
+        ("!".to_owned(), Some(palette.peach))
+    );
+}
+
+#[test]
+fn subagent_status_icons_override_glyphs_and_colors_per_state() {
+    use ratatui::style::Color;
+    let mut state =
+        row_glyph_state("[ui.sidebar.subagents.status_icons]\nrunning = \"R\"\ndone = \"D\"\n");
+    let palette = state.config.palette.clone();
+    assert_eq!(
+        glyph_before(&mut state, "ur"),
+        ("R".to_owned(), Some(palette.yellow))
+    );
+    assert_eq!(
+        glyph_before(&mut state, "ud"),
+        ("D".to_owned(), Some(palette.teal))
+    );
+    // Unset interrupted keeps `!`.
+    assert_eq!(glyph_before(&mut state, "ui").0, "!");
+
+    let running = Color::Rgb(1, 2, 3);
+    state.config.palette.subagent_running = Some(running);
+    assert_eq!(
+        glyph_before(&mut state, "ur"),
+        ("R".to_owned(), Some(running))
+    );
+    // The agent's own working glyph color is untouched.
+    assert_eq!(
+        state
+            .config
+            .palette
+            .agent_status_color(AgentStatus::Working),
+        palette.yellow
+    );
+}
+
+#[test]
+fn animated_subagent_glyph_advances_frames_on_its_own_clock() {
+    let mut state = row_glyph_state(
+        "[ui.sidebar.subagents.status_icons]\nrunning = [\"a\", \"b\"]\nanimation_interval_ms = 50\n",
+    );
+    let start = std::time::Instant::now();
+    let interval = std::time::Duration::from_millis(50);
+    assert_eq!(glyph_before(&mut state, "ur").0, "a");
+    assert_eq!(state.timer_delay(start), interval);
+    assert!(!state.tick_status_icon_animation(start));
+    assert!(state.tick_status_icon_animation(start + interval));
+    assert_eq!(glyph_before(&mut state, "ur").0, "b");
+    assert!(state.tick_status_icon_animation(start + interval * 2));
+    assert_eq!(glyph_before(&mut state, "ur").0, "a");
+    // Shells fall back to the subagent frames.
+    assert_eq!(glyph_before(&mut state, "$ sr").0, "a");
+}
+
+#[test]
+fn shell_glyphs_and_colors_win_over_subagent_ones_and_fall_back_to_them() {
+    use ratatui::style::Color;
+    let mut state = row_glyph_state(
+        "[ui.sidebar.subagents.status_icons]\nrunning = \"R\"\ndone = \"D\"\ninterrupted = \"I\"\n\
+         [ui.sidebar.shells.status_icons]\nrunning = \"S\"\nfailed = \"F\"\nkilled = \"K\"\n",
+    );
+    // Shell glyph beats the subagent one; unset states fall back to it.
+    assert_eq!(glyph_before(&mut state, "$ sr").0, "S");
+    assert_eq!(glyph_before(&mut state, "ur").0, "R");
+    assert_eq!(glyph_before(&mut state, "$ sd").0, "D");
+    assert_eq!(glyph_before(&mut state, "$ si").0, "I");
+    // Failed and killed stay apart and skip the subagent glyphs.
+    assert_eq!(glyph_before(&mut state, "$ sf").0, "F");
+    assert_eq!(glyph_before(&mut state, "$ sk").0, "K");
+
+    let sub_done = Color::Rgb(9, 9, 9);
+    let shell_running = Color::Rgb(8, 8, 8);
+    let killed = Color::Rgb(7, 7, 7);
+    state.config.palette.subagent_done = Some(sub_done);
+    state.config.palette.shell_running = Some(shell_running);
+    state.config.palette.shell_killed = Some(killed);
+    let red = state.config.palette.red;
+    assert_eq!(glyph_before(&mut state, "$ sr").1, Some(shell_running));
+    assert_eq!(
+        glyph_before(&mut state, "ur").1,
+        Some(state.config.palette.yellow)
+    );
+    assert_eq!(glyph_before(&mut state, "$ sd").1, Some(sub_done));
+    assert_eq!(glyph_before(&mut state, "$ sk").1, Some(killed));
+    assert_eq!(glyph_before(&mut state, "$ sf").1, Some(red));
+}
+
+#[test]
+fn shell_prefix_defaults_to_dollar_and_can_be_empty() {
+    let mut state = row_glyph_state("");
+    assert!(row_text(&mut state, "sr").contains("$ sr"));
+
+    let mut state = row_glyph_state("[ui.sidebar.shells]\nprefix = \"\"\n");
+    let row = row_text(&mut state, "sr");
+    assert!(!row.contains('$'), "{row}");
+    assert!(row.contains("● sr"), "{row}");
+
+    let mut state = row_glyph_state("[ui.sidebar.shells]\nprefix = \"> \"\n");
+    assert!(row_text(&mut state, "sr").contains("> sr"));
+}
+
+#[test]
+fn subagent_prefix_leads_the_text_and_truncates_with_it() {
+    let mut state = row_glyph_state("");
+    assert!(row_text(&mut state, "ur").contains("● ur"));
+
+    let mut state = row_glyph_state("[ui.sidebar.subagents]\nprefix = \"@ \"\n");
+    let row = row_text(&mut state, "ur");
+    assert!(row.contains("● @ ur"), "{row}");
+    // Shell rows keep their own prefix.
+    assert!(row_text(&mut state, "sr").contains("$ sr"));
+
+    // The prefix shares the width budget with the text.
+    let mut snapshot = agents_snapshot();
+    set_subagents(
+        &mut snapshot,
+        "pane_a",
+        vec![timed_sub(
+            "r",
+            Sub::Running,
+            "abcdefghijklmnopqrstuvwxyz0123456789",
+            Some(1_000),
+            None,
+        )],
+        vec![],
+    );
+    let mut config = Config::default();
+    config.ui.sidebar.spaces.agents = SpaceAgentsMode::Expanded;
+    config.ui.sidebar.subagents.prefix = "@ ".into();
+    let mut state = state_with(ClientShellConfig::from_config(&config), snapshot);
+    state.config.subagent_clock.fixed_ms = Some(1_134_000);
+    let row = row_text(&mut state, "@ abc");
+    assert!(!row.contains("0123456789"), "{row}");
+}
+
+#[test]
+fn live_config_reload_redraws_row_prefixes_glyphs_and_status_colors() {
+    let mut state = row_glyph_state("");
+    assert!(row_text(&mut state, "sr").contains("$ sr"));
+    assert_eq!(glyph_before(&mut state, "ur").0, "●");
+
+    let next: Config = toml::from_str(
+        "[ui.sidebar.spaces]\nagents = \"expanded\"\n\
+         [ui.sidebar.subagents]\nprefix = \"@ \"\n\
+         [ui.sidebar.subagents.status_icons]\nrunning = \"R\"\n\
+         [ui.sidebar.shells]\nprefix = \"# \"\n\
+         [ui.sidebar.shells.status_icons]\nfailed = \"F\"\n\
+         [theme.custom]\nsubagent_running = \"#010203\"\nshell_failed = \"#040506\"\n",
+    )
+    .expect("config");
+    let diagnostics = state.config.apply_live_config(&next, &[], &[]);
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+
+    assert!(row_text(&mut state, "sr").contains("# sr"));
+    assert!(row_text(&mut state, "ur").contains("R @ ur"));
+    assert_eq!(
+        glyph_before(&mut state, "@ ur"),
+        ("R".to_owned(), Some(ratatui::style::Color::Rgb(1, 2, 3)))
+    );
+    assert_eq!(
+        glyph_before(&mut state, "# sf"),
+        ("F".to_owned(), Some(ratatui::style::Color::Rgb(4, 5, 6)))
+    );
 }

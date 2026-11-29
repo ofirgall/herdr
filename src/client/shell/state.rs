@@ -26,6 +26,8 @@ pub(crate) struct ClientShellConfig {
     pub(super) pull_requests: crate::config::PullRequestsSidebarConfig,
     pub(super) agent_panel_sort: crate::config::AgentPanelSortConfig,
     pub(super) status_indicators: super::StatusIndicators,
+    pub(super) row_icons: super::RowStatusIcons,
+    pub(super) row_prefixes: super::space_agents::RowPrefixes,
     pub(super) subagent_clock: super::subagent_timing::SubagentClock,
     pub(super) tab_status: super::TabStatus,
     pub(super) sound_enabled: bool,
@@ -1985,7 +1987,9 @@ impl ClientShellState {
 
     /// Advance animated status icons. Returns true when a repaint is needed.
     pub(crate) fn tick_status_icon_animation(&mut self, now: std::time::Instant) -> bool {
-        self.config.status_indicators.tick(now)
+        let agents = self.config.status_indicators.tick(now);
+        let rows = self.config.row_icons.tick(now);
+        agents || rows
     }
 
     /// Repaints running subagent timers. Returns true when a repaint is needed.
@@ -1999,6 +2003,7 @@ impl ClientShellState {
             .into_iter()
             .chain(self.selection_repaint_deadline)
             .chain(self.config.status_indicators.next_frame_deadline(now))
+            .chain(self.config.row_icons.next_frame_deadline(now))
             .chain(self.config.subagent_clock.next_deadline(now))
             .min()
             .map(|deadline| deadline.saturating_duration_since(now).min(default))

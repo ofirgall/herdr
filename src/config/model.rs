@@ -174,6 +174,18 @@ impl FromIterator<String> for StatusIconFrames {
     }
 }
 
+impl Serialize for StatusIconFrames {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self.0.as_slice() {
+            [one] => serializer.serialize_str(one),
+            many => serializer.collect_seq(many),
+        }
+    }
+}
+
 impl<'de> Deserialize<'de> for StatusIconFrames {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where

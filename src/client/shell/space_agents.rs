@@ -86,6 +86,28 @@ impl SubagentGlyphs {
     }
 }
 
+/// The text drawn before subagent and background shell rows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct RowPrefixes {
+    pub(super) subagent: String,
+    pub(super) shell: String,
+}
+
+impl Default for RowPrefixes {
+    fn default() -> Self {
+        Self::from_config(&crate::config::SidebarConfig::default())
+    }
+}
+
+impl RowPrefixes {
+    pub(super) fn from_config(config: &crate::config::SidebarConfig) -> Self {
+        Self {
+            subagent: config.subagents.prefix.clone(),
+            shell: config.shells.prefix.clone(),
+        }
+    }
+}
+
 /// `text` cut or padded with spaces to exactly `width` display columns.
 fn fit_columns(text: &str, width: usize) -> String {
     let mut fitted = String::new();
@@ -879,6 +901,13 @@ fn render_subagent_rows(
             (subagent.description.as_str(), subagent.kind.as_str())
         };
         let (icon, icon_style) = subagent_icon(subagent.state, config);
+        let prefixed;
+        let primary = if config.row_prefixes.subagent.is_empty() {
+            primary
+        } else {
+            prefixed = format!("{}{primary}", config.row_prefixes.subagent);
+            prefixed.as_str()
+        };
         render_row_content(
             buffer,
             config,
@@ -957,7 +986,7 @@ fn render_subagent_rows(
         } else {
             shell.description.as_str()
         };
-        let primary = format!("{SHELL_PREFIX}{text}");
+        let primary = format!("{}{text}", config.row_prefixes.shell);
         let (icon, icon_style) = shell_icon(shell.state, config);
         render_row_content(
             buffer,
@@ -979,9 +1008,6 @@ fn render_subagent_rows(
         );
     }
 }
-
-/// Marks a background shell row apart from the subagent rows around it.
-const SHELL_PREFIX: &str = "$ ";
 
 /// One subagent or shell row's content, drawn from `x` to `right`.
 struct RowContent<'a> {
@@ -1073,43 +1099,51 @@ fn shell_timing_state(
     }
 }
 
-/// State icon and style of a shell row: the subagent icons, with `✗` for
-/// failed or killed.
+/// State icon and style of a shell row: the shell glyph, else the subagent
+/// glyph of the matching state, else the default (`\u{2717}` for failed or killed).
 fn shell_icon(
     state: crate::api::schema::BackgroundShellStatus,
     config: &ClientShellConfig,
 ) -> (String, Style) {
     use crate::api::schema::{BackgroundShellStatus, SubagentStatus};
-    match state {
-        BackgroundShellStatus::Running => subagent_icon(SubagentStatus::Running, config),
-        BackgroundShellStatus::Done => subagent_icon(SubagentStatus::Done, config),
-        BackgroundShellStatus::Failed | BackgroundShellStatus::Killed => (
-            "\u{2717}".to_owned(),
-            Style::default().fg(config.palette.red),
-        ),
-        BackgroundShellStatus::Interrupted => subagent_icon(SubagentStatus::Interrupted, config),
+    let style = Style::default().fg(config.palette.shell_status_color(state));
+    if let Some(glyph) = config.row_icons.shells.icon(state) {
+        return (glyph.to_owned(), style);
     }
+    let subagent_state = match state {
+        BackgroundShellStatus::Running => SubagentStatus::Running,
+        BackgroundShellStatus::Done => SubagentStatus::Done,
+        BackgroundShellStatus::Interrupted => SubagentStatus::Interrupted,
+        BackgroundShellStatus::Failed | BackgroundShellStatus::Killed => {
+            return ("\u{2717}".to_owned(), style);
+        }
+    };
+    (subagent_glyph(subagent_state, config), style)
 }
 
-/// State icon and style of a subagent row: running and done reuse the agent
-/// status styling, interrupted is a `!` in the warning color.
+/// State icon and style of a subagent row: the configured glyph, else the
+/// agent status glyph for running and done, or a `!` for interrupted.
 fn subagent_icon(
     state: crate::api::schema::SubagentStatus,
     config: &ClientShellConfig,
 ) -> (String, Style) {
+    (
+        subagent_glyph(state, config),
+        Style::default().fg(config.palette.subagent_status_color(state)),
+    )
+}
+
+fn subagent_glyph(state: crate::api::schema::SubagentStatus, config: &ClientShellConfig) -> String {
     use crate::api::schema::{AgentStatus, SubagentStatus};
-    let palette = &config.palette;
+    if let Some(glyph) = config.row_icons.subagents.icon(state) {
+        return glyph.to_owned();
+    }
     let status = match state {
         SubagentStatus::Running => AgentStatus::Working,
         SubagentStatus::Done => AgentStatus::Done,
-        SubagentStatus::Interrupted => {
-            return ("!".to_owned(), Style::default().fg(palette.peach));
-        }
+        SubagentStatus::Interrupted => return "!".to_owned(),
     };
-    (
-        status_icon(status, &config.status_indicators).to_string(),
-        Style::default().fg(status_color(status, palette)),
-    )
+    status_icon(status, &config.status_indicators).to_string()
 }
 
 /// One focusable row of the spaces sidebar.

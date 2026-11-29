@@ -136,6 +136,8 @@ impl ClientShellConfig {
             pull_requests: config.ui.sidebar.pull_requests.clone(),
             agent_panel_sort: config.ui.agent_panel_sort,
             status_indicators: super::StatusIndicators::from_config(config),
+            row_icons: super::RowStatusIcons::from_config(config),
+            row_prefixes: super::space_agents::RowPrefixes::from_config(&config.ui.sidebar),
             subagent_clock: super::subagent_timing::SubagentClock::default(),
             tab_status: super::TabStatus::from_config(config),
             sound_enabled: config.ui.sound.enabled,
@@ -393,6 +395,8 @@ impl ClientShellConfig {
                 self.pull_requests = ui.sidebar.pull_requests.clone();
                 self.agent_panel_sort = ui.agent_panel_sort;
                 self.status_indicators = super::StatusIndicators::from_config(config);
+                self.row_icons = super::RowStatusIcons::from_config(config);
+                self.row_prefixes = super::space_agents::RowPrefixes::from_config(&ui.sidebar);
                 self.tab_status = super::TabStatus::from_config(config);
                 self.sound_enabled = ui.sound.enabled;
                 self.toast_delivery = ui.toast.delivery;

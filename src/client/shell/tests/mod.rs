@@ -327,3 +327,74 @@ fn animated_status_icons_advance_only_while_drawn() {
     assert_eq!(indicators.next_frame_deadline(start), None);
     assert!(!indicators.tick(start + interval * 10));
 }
+
+#[test]
+fn row_status_icon_clocks_inherit_or_override_the_agent_interval() {
+    let config: Config = toml::from_str(
+        "[ui.status_icons]\nanimation_interval_ms = 80\n\
+         [ui.sidebar.subagents.status_icons]\nrunning = [\"a\", \"b\"]\n\
+         [ui.sidebar.shells.status_icons]\nrunning = [\"c\", \"d\"]\nanimation_interval_ms = 200\n",
+    )
+    .unwrap();
+    let mut icons = RowStatusIcons::from_config(&config);
+    let start = std::time::Instant::now();
+
+    // Nothing animated drawn yet: no deadline, no repaint.
+    icons.begin_compose();
+    assert_eq!(icons.next_frame_deadline(start), None);
+    assert!(!icons.tick(start));
+
+    // Subagents inherit 80 ms.
+    assert_eq!(
+        icons
+            .subagents
+            .icon(crate::api::schema::SubagentStatus::Running),
+        Some("a")
+    );
+    assert_eq!(
+        icons.next_frame_deadline(start),
+        Some(start + std::time::Duration::from_millis(80))
+    );
+    assert!(!icons.tick(start));
+    assert!(icons.tick(start + std::time::Duration::from_millis(80)));
+    assert_eq!(
+        icons
+            .subagents
+            .icon(crate::api::schema::SubagentStatus::Running),
+        Some("b")
+    );
+
+    // Shells use their own 200 ms; the earliest deadline wins.
+    icons.begin_compose();
+    assert_eq!(
+        icons
+            .shells
+            .icon(crate::api::schema::BackgroundShellStatus::Running),
+        Some("c")
+    );
+    assert_eq!(
+        icons.next_frame_deadline(start),
+        Some(start + std::time::Duration::from_millis(200))
+    );
+    assert_eq!(
+        icons
+            .subagents
+            .icon(crate::api::schema::SubagentStatus::Running),
+        Some("b")
+    );
+    assert_eq!(
+        icons.next_frame_deadline(start),
+        Some(start + std::time::Duration::from_millis(160))
+    );
+
+    // The interval floor applies to an inherited value too.
+    let config: Config = toml::from_str("[ui.status_icons]\nanimation_interval_ms = 1\n").unwrap();
+    let icons = RowStatusIcons::from_config(&config);
+    assert_eq!(
+        icons
+            .subagents
+            .icons
+            .animation_interval(std::time::Duration::from_millis(1)),
+        std::time::Duration::from_millis(16)
+    );
+}

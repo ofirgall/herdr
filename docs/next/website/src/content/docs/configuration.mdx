@@ -345,7 +345,7 @@ red = "#f38ba8"
 yellow = "#f9e2af"
 ```
 
-`sidebar_bg` optionally gives the desktop sidebar its own background. When omitted, the sidebar keeps the host terminal background. `active_row_bg` changes the active Space and focused Agent row background without affecting separators or scrollbar tracks. `selection_bg` changes the Navigate-mode cursor row background in the sidebar. `index` colors the space jump numbers drawn by the `index` sidebar token and the collapsed sidebar. No built-in theme sets it: numbers keep the focused-space highlight color on the focused space and the muted secondary color elsewhere until you set it, and then use it on every row. `index_focused` colors only the focused space's number, falling back to `index` and then to the highlight color, so you can give the focused number its own color with or without `index`. `tab` colors tab names in the sidebar, drawn by the `tab` and `tab_stripped` tokens in agent rows and Space agent children; unset, they keep the muted secondary color. `tab_focused` colors tab names on the focused agent's rows only, falling back to `tab`; those tab names are also bold, like the focused space's number. A token's own `fg`, including one from a rule, still wins. `subagent` colors the subagent rows shown under an agent in the Spaces sidebar (the description, with the kind and timing in a dimmed variant), falling back to `tab` and then to the muted secondary color. `subagent_focused` colors them while their agent is focused, falling back to `tab_focused`, then `subagent`, then `tab`. `shell` colors the background shell rows, falling back to the `subagent` colors. `shell_focused` colors them while their agent is focused, falling back to `shell` and then the focused `subagent` colors. `subagent_history_icon` colors an agent's history-mode icon while it shows the current list, falling back to `overlay0`; `subagent_history_icon_active` colors it (bold) while it shows the session history, falling back to `accent`. `subagent_chevron` colors the chevron that expands or collapses an agent's subagent rows, falling back to `accent`. All eleven are accepted in `[theme.custom]` and in the light and dark subtables.
+`sidebar_bg` optionally gives the desktop sidebar its own background. When omitted, the sidebar keeps the host terminal background. `active_row_bg` changes the active Space and focused Agent row background without affecting separators or scrollbar tracks. `selection_bg` changes the Navigate-mode cursor row background in the sidebar. `index` colors the space jump numbers drawn by the `index` sidebar token and the collapsed sidebar. No built-in theme sets it: numbers keep the focused-space highlight color on the focused space and the muted secondary color elsewhere until you set it, and then use it on every row. `index_focused` colors only the focused space's number, falling back to `index` and then to the highlight color, so you can give the focused number its own color with or without `index`. `tab` colors tab names in the sidebar, drawn by the `tab` and `tab_stripped` tokens in agent rows and Space agent children; unset, they keep the muted secondary color. `tab_focused` colors tab names on the focused agent's rows only, falling back to `tab`; those tab names are also bold, like the focused space's number. A token's own `fg`, including one from a rule, still wins. `subagent` colors the subagent rows shown under an agent in the Spaces sidebar (the description, with the kind and timing in a dimmed variant), falling back to `tab` and then to the muted secondary color. `subagent_focused` colors them while their agent is focused, falling back to `tab_focused`, then `subagent`, then `tab`. `shell` colors the background shell rows, falling back to the `subagent` colors. `shell_focused` colors them while their agent is focused, falling back to `shell` and then the focused `subagent` colors. `subagent_history_icon` colors an agent's history-mode icon while it shows the current list, falling back to `overlay0`; `subagent_history_icon_active` colors it (bold) while it shows the session history, falling back to `accent`. `subagent_chevron` colors the chevron that expands or collapses an agent's subagent rows, falling back to `accent`. `subagent_running`, `subagent_done`, and `subagent_interrupted` color the status glyph of subagent rows in that state, falling back to the agent working color, the agent done color, and `peach`. `shell_running`, `shell_done`, and `shell_interrupted` color the status glyph of background shell rows, falling back to the matching `subagent_*` token; `shell_failed` and `shell_killed` color failed and killed shells separately, both falling back to `red`. Only the glyph changes color; row text keeps the `subagent` and `shell` colors. All nineteen are accepted in `[theme.custom]` and in the light and dark subtables.
 
 Color values accept hex, named colors, `rgb(r,g,b)`, or reset aliases like `reset`, `default`, `none`, and `transparent`.
 
@@ -489,6 +489,25 @@ The controls at the right edge of an agent child with subagents or background sh
 history_icon = "⟲"
 expanded_icon = "▼"
 collapsed_icon = "▶"
+```
+
+Subagent and background shell rows have their own prefix and status glyphs. `prefix` under `[ui.sidebar.subagents]` is drawn before each subagent's description (default empty), and `prefix` under `[ui.sidebar.shells]` before each shell's description (default `"$ "`; an empty value removes the marker). The prefix truncates together with the text it leads. `[ui.sidebar.subagents.status_icons]` takes `running`, `done`, and `interrupted`; `[ui.sidebar.shells.status_icons]` takes `running`, `done`, `failed`, `killed`, and `interrupted`. Each is one glyph or an array of animation frames, like `[ui.status_icons]`, and empty values count as unset. Each table has its own `animation_interval_ms`; unset, it uses the one from `[ui.status_icons]`, and values below 16 are raised to 16. An unset shell state uses the subagent glyph of the matching state, and an unset subagent state keeps today's glyph: the agent `working` or `done` glyph, or `!` for interrupted. Unset `failed` and `killed` draw `✗`. Color the glyphs with the `subagent_*` and `shell_*` status tokens in the theme section.
+
+```toml
+[ui.sidebar.subagents]
+prefix = "@ "
+
+[ui.sidebar.subagents.status_icons]
+running = ["◐", "◓", "◑", "◒"]
+done = "✓"
+animation_interval_ms = 120
+
+[ui.sidebar.shells]
+prefix = "$ "
+
+[ui.sidebar.shells.status_icons]
+failed = "✗"
+killed = "⊘"
 ```
 
 ### Agents under spaces

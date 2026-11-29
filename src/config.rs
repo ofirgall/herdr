@@ -32,8 +32,9 @@ pub use self::{
     pull_requests::{PullRequestsConfig, WatchedRepoConfig},
     sidebar::{
         AgentSidebarToken, AgentsSidebarConfig, PlaceholderTemplate, PullRequestsSidebarConfig,
-        SidebarConfig, SidebarTokenStyle, SpaceAgentsMode, SpaceSidebarToken, SpacesSidebarConfig,
-        SubagentGlyphsConfig, TokenLinkClick, TreeGlyphsConfig,
+        ShellStatusIconsConfig, SidebarConfig, SidebarTokenStyle, SpaceAgentsMode,
+        SpaceSidebarToken, SpacesSidebarConfig, SubagentGlyphsConfig, SubagentStatusIconsConfig,
+        TokenLinkClick, TreeGlyphsConfig,
     },
     sound::SoundConfig,
     tab_bar::TabBarRightEntryConfig,
