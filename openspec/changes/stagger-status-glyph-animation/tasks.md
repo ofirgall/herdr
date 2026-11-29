@@ -4,6 +4,7 @@
 
 - [x] 1.1 Add `stagger: bool` (default `false`, doc comment) to `StatusIconsConfig` in `src/config/model.rs`; verify unit tests for the default, `stagger = true`, and a non-boolean value rejected
 - [x] 1.2 Add `ui.status_icons.stagger` to `docs/next/website/src/data/config-reference.json`; verify `python3 scripts/config_reference_check.py` reports no new drift
+- [x] 1.3 Add optional `stagger` to the subagent and shell status_icons tables, inheriting `[ui.status_icons] stagger`; the row type's setting rides on its glyph key so it holds through glyph fallbacks; verify config inheritance tests and a render test covering shells off, subagents only, and shell fallback rows; add both keys to the config reference and docs
 
 ## 2. Offset mechanism
 

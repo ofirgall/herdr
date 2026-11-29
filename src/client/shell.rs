@@ -300,10 +300,9 @@ impl StatusIndicators {
         key: GlyphKey<'_>,
     ) -> Option<&str> {
         let animated = self.icons.is_animated(status);
-        let glyph = self.icons.get(
-            status,
-            staggered_frame(&self.animation, self.stagger && animated, key),
-        )?;
+        let glyph = self
+            .icons
+            .get(status, staggered_frame(&self.animation, self.stagger, key))?;
         if animated {
             self.animation.mark_drawn();
         }
@@ -350,6 +349,11 @@ pub(crate) struct ShellRowIcons {
 }
 
 impl SubagentRowIcons {
+    /// Whether rows of this type stagger, after inheriting `[ui.status_icons]`.
+    pub(crate) fn stagger(&self) -> bool {
+        self.stagger
+    }
+
     /// The configured glyph for `state` at this set's frame, recording whether
     /// an animated glyph was drawn.
     /// Unkeyed lookup; the sidebar draws through `icon_for`.
@@ -369,10 +373,9 @@ impl SubagentRowIcons {
         key: GlyphKey<'_>,
     ) -> Option<&str> {
         let animated = self.icons.is_animated(state);
-        let glyph = self.icons.get(
-            state,
-            staggered_frame(&self.animation, self.stagger && animated, key),
-        )?;
+        let glyph = self
+            .icons
+            .get(state, staggered_frame(&self.animation, self.stagger, key))?;
         if animated {
             self.animation.mark_drawn();
         }
@@ -381,6 +384,11 @@ impl SubagentRowIcons {
 }
 
 impl ShellRowIcons {
+    /// Whether rows of this type stagger, after inheriting `[ui.status_icons]`.
+    pub(crate) fn stagger(&self) -> bool {
+        self.stagger
+    }
+
     /// Unkeyed lookup; the sidebar draws through `icon_for`.
     #[cfg(test)]
     pub(crate) fn icon(&self, state: crate::api::schema::BackgroundShellStatus) -> Option<&str> {
@@ -398,10 +406,9 @@ impl ShellRowIcons {
         key: GlyphKey<'_>,
     ) -> Option<&str> {
         let animated = self.icons.is_animated(state);
-        let glyph = self.icons.get(
-            state,
-            staggered_frame(&self.animation, self.stagger && animated, key),
-        )?;
+        let glyph = self
+            .icons
+            .get(state, staggered_frame(&self.animation, self.stagger, key))?;
         if animated {
             self.animation.mark_drawn();
         }
@@ -425,14 +432,27 @@ pub(crate) struct GlyphKey<'a> {
     kind: GlyphKind,
     endpoint: &'a str,
     id: &'a str,
+    /// The row type's own stagger setting, overriding the drawing table's.
+    stagger: Option<bool>,
 }
 
 impl<'a> GlyphKey<'a> {
+    /// Stagger this glyph by the row type's setting, whichever table supplies
+    /// the glyph (a shell row falling back to subagent glyphs keeps the shell
+    /// setting).
+    pub(crate) fn with_stagger(self, stagger: bool) -> Self {
+        Self {
+            stagger: Some(stagger),
+            ..self
+        }
+    }
+
     pub(crate) fn agent(endpoint: &'a str, pane_id: &'a str) -> Self {
         Self {
             kind: GlyphKind::Agent,
             endpoint,
             id: pane_id,
+            stagger: None,
         }
     }
 
@@ -441,6 +461,7 @@ impl<'a> GlyphKey<'a> {
             kind: GlyphKind::Workspace,
             endpoint,
             id: workspace_id,
+            stagger: None,
         }
     }
 
@@ -449,6 +470,7 @@ impl<'a> GlyphKey<'a> {
             kind: GlyphKind::Tab,
             endpoint,
             id: tab_id,
+            stagger: None,
         }
     }
 
@@ -457,6 +479,7 @@ impl<'a> GlyphKey<'a> {
             kind: GlyphKind::Subagent,
             endpoint,
             id: subagent_id,
+            stagger: None,
         }
     }
 
@@ -465,6 +488,7 @@ impl<'a> GlyphKey<'a> {
             kind: GlyphKind::Shell,
             endpoint,
             id: shell_id,
+            stagger: None,
         }
     }
 
@@ -493,7 +517,7 @@ impl<'a> GlyphKey<'a> {
 
 /// The clock frame, shifted by `key`'s offset when staggering an animated glyph.
 fn staggered_frame(animation: &IconAnimation, stagger: bool, key: GlyphKey<'_>) -> u64 {
-    if stagger {
+    if key.stagger.unwrap_or(stagger) {
         animation.frame().wrapping_add(key.offset())
     } else {
         animation.frame()
@@ -508,12 +532,12 @@ impl RowStatusIcons {
         Self {
             subagents: SubagentRowIcons {
                 icons: subagents.clone(),
-                stagger: config.ui.status_icons.stagger,
+                stagger: subagents.stagger(config.ui.status_icons.stagger),
                 animation: IconAnimation::new(subagents.animation_interval(inherited)),
             },
             shells: ShellRowIcons {
                 icons: shells.clone(),
-                stagger: config.ui.status_icons.stagger,
+                stagger: shells.stagger(config.ui.status_icons.stagger),
                 animation: IconAnimation::new(shells.animation_interval(inherited)),
             },
         }

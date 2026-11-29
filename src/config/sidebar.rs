@@ -986,6 +986,9 @@ pub struct SubagentStatusIconsConfig {
     /// Delay between animation frames in milliseconds; values below 16 are raised to 16. Default: unset (ui.status_icons.animation_interval_ms).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub animation_interval_ms: Option<u64>,
+    /// Give each row's animated glyph its own frame offset. Default: unset (ui.status_icons.stagger).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stagger: Option<bool>,
 }
 
 impl SubagentStatusIconsConfig {
@@ -1013,6 +1016,11 @@ impl SubagentStatusIconsConfig {
     /// below the shared minimum.
     pub fn animation_interval(&self, inherited: Duration) -> Duration {
         resolve_animation_interval(self.animation_interval_ms, inherited)
+    }
+
+    /// Whether rows of this type stagger: this table's own setting, else `inherited`.
+    pub fn stagger(&self, inherited: bool) -> bool {
+        self.stagger.unwrap_or(inherited)
     }
 }
 
@@ -1058,6 +1066,9 @@ pub struct ShellStatusIconsConfig {
     /// Delay between animation frames in milliseconds; values below 16 are raised to 16. Default: unset (ui.status_icons.animation_interval_ms).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub animation_interval_ms: Option<u64>,
+    /// Give each row's animated glyph its own frame offset. Default: unset (ui.status_icons.stagger).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stagger: Option<bool>,
 }
 
 impl ShellStatusIconsConfig {
@@ -1087,6 +1098,11 @@ impl ShellStatusIconsConfig {
     /// below the shared minimum.
     pub fn animation_interval(&self, inherited: Duration) -> Duration {
         resolve_animation_interval(self.animation_interval_ms, inherited)
+    }
+
+    /// Whether rows of this type stagger: this table's own setting, else `inherited`.
+    pub fn stagger(&self, inherited: bool) -> bool {
+        self.stagger.unwrap_or(inherited)
     }
 }
 
@@ -2061,5 +2077,21 @@ rows = [[{ token = "$status", rules = [{ contains = "error", bold = true }] }]]
     fn focused_style_rejects_unknown_keys() {
         assert!(parse_space_row_token("{token = \"index\", focused = {italic = true}}").is_err());
         assert!(parse_agent_row_token("{token = \"tab\", focused = {italic = true}}").is_err());
+    }
+
+    #[test]
+    fn row_status_icons_stagger_inherits_unless_set() {
+        let config: SidebarConfig = toml::from_str(
+            "[subagents.status_icons]\nstagger = true\n[shells.status_icons]\nstagger = false\n",
+        )
+        .expect("sidebar config");
+        assert!(config.subagents.status_icons.stagger(false));
+        assert!(!config.shells.status_icons.stagger(true));
+        let unset = SidebarConfig::default();
+        assert!(unset.subagents.status_icons.stagger(true));
+        assert!(!unset.shells.status_icons.stagger(false));
+        assert!(
+            toml::from_str::<SidebarConfig>("[shells.status_icons]\nstagger = \"no\"\n").is_err()
+        );
     }
 }

@@ -17,6 +17,21 @@ Lets users desynchronize animated status glyphs so each agent, subagent, shell, 
 - **WHEN** `stagger = "yes"` is configured
 - **THEN** `herdr config check` SHALL report the error
 
+### Requirement: Per-type override
+`[ui.sidebar.subagents.status_icons]` and `[ui.sidebar.shells.status_icons]` SHALL accept an optional boolean `stagger`. When unset, rows of that type SHALL follow `[ui.status_icons] stagger`; when set, it SHALL decide whether rows of that type stagger, including when their glyph falls back to another table (a shell row drawing the subagent or agent glyph). Agent, workspace and tab glyphs SHALL follow `[ui.status_icons] stagger`.
+
+#### Scenario: Shells kept in sync
+- **WHEN** `[ui.status_icons] stagger = true` and `[ui.sidebar.shells.status_icons] stagger = false`
+- **THEN** running subagent rows SHALL show their own steps and running shell rows SHALL all show the shared frame
+
+#### Scenario: Fallback keeps the row setting
+- **WHEN** the shells table sets no `running` glyph and sets `stagger = false`, while subagents stagger
+- **THEN** running shell rows SHALL draw the subagent spinner at the shared frame
+
+#### Scenario: Only one type staggered
+- **WHEN** `[ui.status_icons] stagger = false` and `[ui.sidebar.subagents.status_icons] stagger = true`
+- **THEN** only subagent rows SHALL show their own steps
+
 ### Requirement: Per-row frame offset
 When `stagger = true`, an animated status glyph SHALL be drawn at frame `(shared frame + offset) mod frame count`, where the offset is derived deterministically from the identity the glyph represents. Frames SHALL still advance every `animation_interval_ms` of the table that supplies the glyph.
 

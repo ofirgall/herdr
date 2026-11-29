@@ -12,7 +12,6 @@
 - One mechanism for all three clocks and every call site; `stagger = false` produces byte-identical frames.
 
 **Non-Goals:**
-- Per-table `stagger` keys (one switch on `[ui.status_icons]` covers the row tables too; a per-table override can be added later without changing this design).
 - Random or time-varying offsets, or offsets that spread rows evenly across the frame count (that would depend on which rows exist and shift when one appears).
 
 ## Decisions
@@ -21,6 +20,7 @@
 - **Offset function.** FNV-1a 64-bit over the key bytes (endpoint, a separator byte, then the id), computed at draw time: frame = `(clock.frame() + hash) % frames.len()`. FNV is a few lines, allocation-free, and stable across runs and platforms; `std`'s `DefaultHasher` is randomly seeded per process, which would change steps on every reattach. Alternative: cache offsets per row in a map — rejected; a map lookup costs more than hashing a short id and needs invalidation.
 - **Kind namespace.** The key includes a kind byte (agent, workspace, tab, subagent, shell) so a tab and a pane that happen to share an id string do not move together.
 - **Where `stagger` lives.** `StatusIconsConfig.stagger` (serde default `false`), copied into each of the three resolved glyph sets on load and live reload; the row tables read the same flag. Alternative: a separate top-level `[ui.animation]` table — rejected as a new section for one boolean next to the existing interval.
+- **Per-type override.** The subagent and shell tables take `stagger: Option<bool>`, inheriting `[ui.status_icons] stagger` like `animation_interval_ms` inherits its interval. The row's resolved setting rides on its `GlyphKey` (`with_stagger`) and wins over the setting of whichever table supplies the glyph, so a shell row falling back to the subagent or agent spinner still follows the shell setting. Shell rows use their shell key through those fallbacks too.
 - **Endpoint in the key.** Endpoint agent rows and endpoint sidebars include the endpoint id, since pane ids from different servers can collide; local rows use the active endpoint id so the same agent matches between the agent sidebar and spaces children.
 
 ## Risks / Trade-offs

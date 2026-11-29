@@ -3458,13 +3458,21 @@ fn live_config_reload_redraws_row_prefixes_glyphs_and_status_colors() {
 const STAGGER_GLYPHS: [char; 8] = ['⠁', '⠂', '⠄', '⡀', '⢀', '⠠', '⠐', '⠈'];
 
 fn stagger_config(stagger: bool) -> ClientShellConfig {
+    stagger_config_with(stagger, "", "running = FRAMES\n")
+}
+
+/// Stagger config with extra lines for the subagent and shell status_icons
+/// tables; `FRAMES` expands to the test animation.
+fn stagger_config_with(stagger: bool, subagents: &str, shells: &str) -> ClientShellConfig {
     let frames = format!("{STAGGER_GLYPHS:?}").replace('\'', "\"");
     let config: Config = toml::from_str(&format!(
         "[ui.sidebar.spaces]\nagents = \"expanded\"\n\
          [ui.tab_status]\nenabled = true\n\
          [ui.status_icons]\nworking = {frames}\nstagger = {stagger}\n\
-         [ui.sidebar.subagents.status_icons]\nrunning = {frames}\n\
-         [ui.sidebar.shells.status_icons]\nrunning = {frames}\n"
+         [ui.sidebar.subagents.status_icons]\nrunning = {frames}\n{}\
+         [ui.sidebar.shells.status_icons]\n{}",
+        subagents.replace("FRAMES", &frames),
+        shells.replace("FRAMES", &frames),
     ))
     .expect("config");
     ClientShellConfig::from_config(&config)
@@ -3656,4 +3664,76 @@ fn staggered_subagent_and_shell_rows_use_their_own_ids_and_stay_put() {
     assert_eq!(stagger_row_glyph(&mut three, "beta"), staggered(s2));
     assert_eq!(stagger_row_glyph(&mut three, "gamma"), staggered(s3));
     assert_eq!(stagger_row_glyph(&mut three, "serve"), staggered(h1));
+}
+
+#[test]
+fn per_type_stagger_overrides_the_shared_setting_through_fallbacks() {
+    let (s1, s2) = (
+        GlyphKey::subagent("local", "r1"),
+        GlyphKey::subagent("local", "r2"),
+    );
+    let (h1, h2) = (
+        GlyphKey::shell("local", "h1"),
+        GlyphKey::shell("local", "h2"),
+    );
+    assert_ne!(
+        stagger_slot(s1),
+        stagger_slot(s2),
+        "pick other subagent ids"
+    );
+    assert_ne!(stagger_slot(h1), stagger_slot(h2), "pick other shell ids");
+    assert_ne!(stagger_slot(h1), 0, "pick a shell id off frame 0");
+    let synced = STAGGER_GLYPHS[0];
+    let rows = |config: ClientShellConfig| {
+        let mut snapshot = quiet_snapshot(&[]);
+        set_subagents(
+            &mut snapshot,
+            "pane_a",
+            vec![
+                sub("r1", None, Sub::Running, "Explore", "alpha"),
+                sub("r2", None, Sub::Running, "Explore", "beta"),
+            ],
+            Vec::new(),
+        );
+        set_shells(
+            &mut snapshot,
+            "pane_a",
+            vec![
+                shell("h1", Shell::Running, "serve", None, None),
+                shell("h2", Shell::Running, "watch", None, None),
+            ],
+            Vec::new(),
+        );
+        let mut state = state_with(config, snapshot);
+        ["alpha", "beta", "serve", "watch"].map(|row| stagger_row_glyph(&mut state, row))
+    };
+
+    // Shared on, shells off: subagents stagger, shells stay in sync.
+    assert_eq!(
+        rows(stagger_config_with(
+            true,
+            "",
+            "running = FRAMES\nstagger = false\n"
+        )),
+        [staggered(s1), staggered(s2), synced, synced]
+    );
+    // Shared off, subagents on: only subagents stagger.
+    assert_eq!(
+        rows(stagger_config_with(
+            false,
+            "stagger = true\n",
+            "running = FRAMES\n"
+        )),
+        [staggered(s1), staggered(s2), synced, synced]
+    );
+    // Shells without their own glyph draw the subagent spinner but keep the
+    // shell setting: off stays synced, on staggers by the shell id.
+    assert_eq!(
+        rows(stagger_config_with(true, "", "stagger = false\n")),
+        [staggered(s1), staggered(s2), synced, synced]
+    );
+    assert_eq!(
+        rows(stagger_config_with(false, "", "stagger = true\n")),
+        [synced, synced, staggered(h1), staggered(h2)]
+    );
 }

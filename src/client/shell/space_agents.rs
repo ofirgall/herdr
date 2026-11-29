@@ -1112,11 +1112,11 @@ fn shell_icon(
 ) -> (String, Style) {
     use crate::api::schema::{BackgroundShellStatus, SubagentStatus};
     let style = Style::default().fg(config.palette.shell_status_color(state));
-    if let Some(glyph) = config
-        .row_icons
-        .shells
-        .icon_for(state, GlyphKey::shell(&config.active_endpoint_key, id))
-    {
+    // The shell setting governs the row even when its glyph falls back to
+    // the subagent or agent tables.
+    let key = GlyphKey::shell(&config.active_endpoint_key, id)
+        .with_stagger(config.row_icons.shells.stagger());
+    if let Some(glyph) = config.row_icons.shells.icon_for(state, key) {
         return (glyph.to_owned(), style);
     }
     let subagent_state = match state {
@@ -1127,7 +1127,7 @@ fn shell_icon(
             return ("\u{2717}".to_owned(), style);
         }
     };
-    (subagent_glyph(subagent_state, id, config), style)
+    (subagent_glyph(subagent_state, key, config), style)
 }
 
 /// State icon and style of a subagent row: the configured glyph, else the
@@ -1137,23 +1137,22 @@ fn subagent_icon(
     id: &str,
     config: &ClientShellConfig,
 ) -> (String, Style) {
+    let key = GlyphKey::subagent(&config.active_endpoint_key, id)
+        .with_stagger(config.row_icons.subagents.stagger());
     (
-        subagent_glyph(state, id, config),
+        subagent_glyph(state, key, config),
         Style::default().fg(config.palette.subagent_status_color(state)),
     )
 }
 
+/// `key` is the drawn row's key, carrying its row type's stagger setting.
 fn subagent_glyph(
     state: crate::api::schema::SubagentStatus,
-    id: &str,
+    key: GlyphKey<'_>,
     config: &ClientShellConfig,
 ) -> String {
     use crate::api::schema::{AgentStatus, SubagentStatus};
-    if let Some(glyph) = config
-        .row_icons
-        .subagents
-        .icon_for(state, GlyphKey::subagent(&config.active_endpoint_key, id))
-    {
+    if let Some(glyph) = config.row_icons.subagents.icon_for(state, key) {
         return glyph.to_owned();
     }
     let status = match state {
@@ -1161,12 +1160,7 @@ fn subagent_glyph(
         SubagentStatus::Done => AgentStatus::Done,
         SubagentStatus::Interrupted => return "!".to_owned(),
     };
-    status_icon_for(
-        status,
-        &config.status_indicators,
-        GlyphKey::subagent(&config.active_endpoint_key, id),
-    )
-    .to_string()
+    status_icon_for(status, &config.status_indicators, key).to_string()
 }
 
 /// One focusable row of the spaces sidebar.

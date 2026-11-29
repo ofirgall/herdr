@@ -1478,7 +1478,7 @@
           "key": "ui.status_icons.stagger",
           "type": "boolean",
           "default": "false",
-          "description": "Draw each animated status glyph at its own frame offset instead of all in lockstep. The offset is keyed by the pane, workspace, tab, subagent or shell id the glyph stands for, so a row keeps its step across redraws. Also applies to the ui.sidebar.subagents.status_icons and ui.sidebar.shells.status_icons tables."
+          "description": "Draw each animated status glyph at its own frame offset instead of all in lockstep. The offset is keyed by the pane, workspace, tab, subagent or shell id the glyph stands for, so a row keeps its step across redraws. Subagent and shell rows inherit it unless their status_icons table sets its own stagger."
         },
         {
           "key": "ui.tab_status.enabled",
@@ -1619,6 +1619,12 @@
           "description": "Delay between animation frames in milliseconds for the subagent row glyphs; values below 16 are raised to 16. Unset uses ui.status_icons.animation_interval_ms."
         },
         {
+          "key": "ui.sidebar.subagents.status_icons.stagger",
+          "type": "boolean",
+          "default": "unset",
+          "description": "Give each subagent row's animated glyph its own frame offset, even when it falls back to another table's glyph. Unset uses ui.status_icons.stagger."
+        },
+        {
           "key": "ui.sidebar.shells.prefix",
           "type": "string",
           "default": "\"$ \"",
@@ -1659,6 +1665,12 @@
           "type": "integer",
           "default": "unset",
           "description": "Delay between animation frames in milliseconds for the shell row glyphs; values below 16 are raised to 16. Unset uses ui.status_icons.animation_interval_ms."
+        },
+        {
+          "key": "ui.sidebar.shells.status_icons.stagger",
+          "type": "boolean",
+          "default": "unset",
+          "description": "Give each shell row's animated glyph its own frame offset, even when it falls back to another table's glyph. Unset uses ui.status_icons.stagger."
         },
         {
           "key": "ui.sidebar.agents.enabled",
