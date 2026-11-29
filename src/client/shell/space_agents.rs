@@ -53,6 +53,39 @@ impl TreeGlyphs {
     }
 }
 
+/// The subagent controls' glyphs, each fitted to one column.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct SubagentGlyphs {
+    pub(super) history_icon: String,
+    pub(super) expanded: String,
+    pub(super) collapsed: String,
+}
+
+impl Default for SubagentGlyphs {
+    fn default() -> Self {
+        Self::from_config(&crate::config::SubagentGlyphsConfig::default())
+    }
+}
+
+impl SubagentGlyphs {
+    pub(super) fn from_config(config: &crate::config::SubagentGlyphsConfig) -> Self {
+        Self {
+            history_icon: fit_columns(&config.history_icon, 1),
+            expanded: fit_columns(&config.expanded_icon, 1),
+            collapsed: fit_columns(&config.collapsed_icon, 1),
+        }
+    }
+
+    /// The chevron for an agent whose rows are `expanded` or collapsed.
+    pub(super) fn chevron(&self, expanded: bool) -> &str {
+        if expanded {
+            &self.expanded
+        } else {
+            &self.collapsed
+        }
+    }
+}
+
 /// `text` cut or padded with spaces to exactly `width` display columns.
 fn fit_columns(text: &str, width: usize) -> String {
     let mut fitted = String::new();
@@ -610,7 +643,7 @@ pub(super) fn render_children(
         // The right edge of the first row holds `[count] ↺ ▸`; tokens truncate
         // before it. A row too narrow for the history icon drops it first.
         let chevron = child.subagents.as_ref().and_then(|section| {
-            let glyph = if section.expanded { "▾" } else { "▸" };
+            let glyph = config.subagent_glyphs.chevron(section.expanded);
             let count = (section.running > 0).then(|| section.running.to_string());
             let count_width = count
                 .as_ref()
@@ -649,21 +682,35 @@ pub(super) fn render_children(
                 x += count_width + 1;
             }
             if *icon_shown {
+                let style =
+                    Style::default().fg(palette.subagent_history_icon_color(section.history_mode));
                 let style = if section.history_mode {
-                    Style::default()
-                        .fg(palette.accent)
-                        .add_modifier(Modifier::BOLD)
+                    style.add_modifier(Modifier::BOLD)
                 } else {
-                    Style::default().fg(palette.overlay0)
+                    style
                 };
                 hits.subagent_modes
                     .push((Rect::new(x, y, 1, 1), child.pane_id.clone()));
-                super::render::put_text(buffer, x, y, 1, SUBAGENT_HISTORY_ICON, style);
+                super::render::put_text(
+                    buffer,
+                    x,
+                    y,
+                    1,
+                    &config.subagent_glyphs.history_icon,
+                    style,
+                );
                 x += SUBAGENT_ICON_WIDTH;
             }
             hits.subagent_toggles
                 .push((Rect::new(x, y, 1, 1), child.pane_id.clone()));
-            super::render::put_text(buffer, x, y, 1, glyph, Style::default().fg(palette.accent));
+            super::render::put_text(
+                buffer,
+                x,
+                y,
+                1,
+                glyph,
+                Style::default().fg(palette.subagent_chevron_color()),
+            );
         }
         for (index, tokens) in child.rows.iter().take(token_height as usize).enumerate() {
             let indent = space_indent + CHILD_INDENT + if index == 0 { 0 } else { 2 };
@@ -716,8 +763,7 @@ pub(super) fn render_children(
     }
 }
 
-/// History-mode icon left of the chevron, and its width plus the gap after it.
-const SUBAGENT_HISTORY_ICON: &str = "↺";
+/// Width of the history-mode icon left of the chevron plus the gap after it.
 const SUBAGENT_ICON_WIDTH: u16 = 2;
 
 /// Narrowest text area (icon, space, two columns of description) that still

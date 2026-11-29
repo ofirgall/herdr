@@ -95,6 +95,15 @@ pub struct Palette {
     /// Optional color for background shell rows of the focused agent. Falls
     /// back to `shell`, then to the focused subagent colors.
     pub shell_focused: Option<Color>,
+    /// Optional color for an agent's history-mode icon while it shows the
+    /// current list. Falls back to `overlay0`.
+    pub subagent_history_icon: Option<Color>,
+    /// Optional color for an agent's history-mode icon while it shows the
+    /// session history. Falls back to `accent`.
+    pub subagent_history_icon_active: Option<Color>,
+    /// Optional color for an agent's subagent expand/collapse chevron. Falls
+    /// back to `accent`.
+    pub subagent_chevron: Option<Color>,
 }
 
 impl Palette {
@@ -130,6 +139,23 @@ impl Palette {
         } else {
             self.shell.or_else(|| self.subagent_color(false))
         }
+    }
+
+    /// Color of the history-mode icon: `subagent_history_icon_active` (else
+    /// `accent`) in history mode, `subagent_history_icon` (else `overlay0`)
+    /// in current mode.
+    pub fn subagent_history_icon_color(&self, history_mode: bool) -> Color {
+        if history_mode {
+            self.subagent_history_icon_active.unwrap_or(self.accent)
+        } else {
+            self.subagent_history_icon.unwrap_or(self.overlay0)
+        }
+    }
+
+    /// Color of the subagent expand/collapse chevron: `subagent_chevron`,
+    /// else `accent`.
+    pub fn subagent_chevron_color(&self) -> Color {
+        self.subagent_chevron.unwrap_or(self.accent)
     }
 
     /// This palette with `tab` swapped for `tab_focused`, for the focused
@@ -172,6 +198,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -205,6 +234,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -238,6 +270,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -271,6 +306,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -304,6 +342,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -337,6 +378,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -370,6 +414,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -403,6 +450,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -436,6 +486,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -469,6 +522,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -502,6 +558,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -535,6 +594,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -568,6 +630,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -601,6 +666,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -634,6 +702,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -667,6 +738,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -700,6 +774,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -733,6 +810,9 @@ impl Palette {
             subagent_focused: None,
             shell: None,
             shell_focused: None,
+            subagent_history_icon: None,
+            subagent_history_icon_active: None,
+            subagent_chevron: None,
         }
     }
 
@@ -845,6 +925,15 @@ impl Palette {
         if let Some(c) = &custom.shell_focused {
             self.shell_focused = Some(parse_color(c));
         }
+        if let Some(c) = &custom.subagent_history_icon {
+            self.subagent_history_icon = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.subagent_history_icon_active {
+            self.subagent_history_icon_active = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.subagent_chevron {
+            self.subagent_chevron = Some(parse_color(c));
+        }
         self
     }
 
@@ -930,6 +1019,15 @@ impl Palette {
         }
         if let Some(c) = &custom.shell_focused {
             self.shell_focused = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.subagent_history_icon {
+            self.subagent_history_icon = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.subagent_history_icon_active {
+            self.subagent_history_icon_active = Some(parse_color(c));
+        }
+        if let Some(c) = &custom.subagent_chevron {
+            self.subagent_chevron = Some(parse_color(c));
         }
         self
     }

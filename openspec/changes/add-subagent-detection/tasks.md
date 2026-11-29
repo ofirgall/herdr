@@ -74,3 +74,4 @@
 - [x] 11.5 Spaces sidebar `shells` group (header + rows, icons, timing, fold, count, collapse/history/keybinding/context menu, click focuses parent); verify render/click tests and a live client check with a real background shell
 - [x] 11.6 Make the `shells` header a toggle (running count + chevron, click collapses only the shell rows; per-agent presentation state, pruned with the agent); verify render/click tests and a live client check
 - [x] 11.7 Drop the `shells` header: show shell rows at the subagent level after the subagent rows, with the subagent state icons and a `$ ` prefix; verify render tests
+- [x] 11.8 Configurable subagent controls: `[ui.sidebar.subagents]` `history_icon`/`expanded_icon`/`collapsed_icon` glyphs and `subagent_history_icon`/`subagent_history_icon_active`/`subagent_chevron` theme tokens; docs and config reference; verify config, palette, and render tests

@@ -112,6 +112,18 @@ Each agent row SHALL have a subagent list mode, `current` (default) or `history`
 - **WHEN** Herdr restarts or the pane closes
 - **THEN** the agent row's mode SHALL be `current`
 
+### Requirement: Configurable subagent control glyphs and colors
+
+The history-mode icon and the expanded and collapsed chevrons SHALL take their glyphs from `[ui.sidebar.subagents]` (`history_icon`, `expanded_icon`, `collapsed_icon`; defaults `↺`, `▾`, `▸`), each fitted to one column. Their colors SHALL come from the theme tokens `subagent_history_icon` (current mode, default `overlay0`), `subagent_history_icon_active` (history mode, bold, default `accent`), and `subagent_chevron` (default `accent`), accepted in `[theme.custom]` and its light and dark subtables.
+
+#### Scenario: Custom glyphs
+- **WHEN** `history_icon = "Hx"` and `expanded_icon = "v"` are configured
+- **THEN** the history-mode icon SHALL draw `H` in one column and an expanded agent's chevron SHALL draw `v`
+
+#### Scenario: Unset tokens
+- **WHEN** no subagent control tokens are set
+- **THEN** the icon SHALL use `overlay0` in `current` mode and `accent` in `history` mode, and the chevron SHALL use `accent`
+
 ### Requirement: Subagent rows show timing
 
 Each subagent row SHALL show right-aligned timing: for a running subagent, the elapsed time since it started; for a done subagent, how long it ran and how long ago it finished; for an interrupted subagent, how long it ran and how long ago it was last active. The description SHALL truncate before the timing.

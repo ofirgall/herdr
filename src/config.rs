@@ -33,7 +33,7 @@ pub use self::{
     sidebar::{
         AgentSidebarToken, AgentsSidebarConfig, PlaceholderTemplate, PullRequestsSidebarConfig,
         SidebarConfig, SidebarTokenStyle, SpaceAgentsMode, SpaceSidebarToken, SpacesSidebarConfig,
-        TokenLinkClick, TreeGlyphsConfig,
+        SubagentGlyphsConfig, TokenLinkClick, TreeGlyphsConfig,
     },
     sound::SoundConfig,
     tab_bar::TabBarRightEntryConfig,

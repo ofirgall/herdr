@@ -127,6 +127,9 @@ pub struct CustomThemeColors {
     pub subagent_focused: Option<String>,
     pub shell: Option<String>,
     pub shell_focused: Option<String>,
+    pub subagent_history_icon: Option<String>,
+    pub subagent_history_icon_active: Option<String>,
+    pub subagent_chevron: Option<String>,
     /// Overrides applied when `auto_switch` selects a light appearance.
     pub light: Option<ModeThemeColors>,
     /// Overrides applied when `auto_switch` selects a dark appearance.
@@ -164,6 +167,9 @@ pub struct ModeThemeColors {
     pub subagent_focused: Option<String>,
     pub shell: Option<String>,
     pub shell_focused: Option<String>,
+    pub subagent_history_icon: Option<String>,
+    pub subagent_history_icon_active: Option<String>,
+    pub subagent_chevron: Option<String>,
 }
 
 /// Parse a color string into a ratatui Color.

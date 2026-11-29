@@ -171,6 +171,9 @@ impl ClientShellConfig {
             tree_agents: super::space_agents::TreeGlyphs::from_config(
                 &config.ui.sidebar.tree.agents,
             ),
+            subagent_glyphs: super::space_agents::SubagentGlyphs::from_config(
+                &config.ui.sidebar.subagents,
+            ),
             redraw_on_focus_gained: config.ui.redraw_on_focus_gained,
             switch_ascii_input_source_in_prefix: config
                 .experimental
@@ -410,6 +413,8 @@ impl ClientShellConfig {
                     super::space_agents::TreeGlyphs::from_config(&ui.sidebar.tree.worktrees);
                 self.tree_agents =
                     super::space_agents::TreeGlyphs::from_config(&ui.sidebar.tree.agents);
+                self.subagent_glyphs =
+                    super::space_agents::SubagentGlyphs::from_config(&ui.sidebar.subagents);
                 self.redraw_on_focus_gained = ui.redraw_on_focus_gained;
             }
         }

@@ -874,6 +874,8 @@ pub struct SidebarConfig {
     pub token_link_underline: bool,
     /// Glyphs of the sidebar's tree connectors.
     pub tree: SidebarTreeConfig,
+    /// Glyphs of the subagent controls on agent children in the spaces sidebar.
+    pub subagents: SubagentGlyphsConfig,
 }
 
 impl Default for SidebarConfig {
@@ -885,6 +887,7 @@ impl Default for SidebarConfig {
             token_link_click: TokenLinkClickConfig::default(),
             token_link_underline: true,
             tree: SidebarTreeConfig::default(),
+            subagents: SubagentGlyphsConfig::default(),
         }
     }
 }
@@ -918,6 +921,31 @@ impl Default for TreeGlyphsConfig {
             branch: "├─".into(),
             last: "└─".into(),
             rail: "│".into(),
+        }
+    }
+}
+
+/// Glyphs of the subagent controls at the right edge of an agent child's
+/// first row. Each fills one column; shorter values are padded with a space
+/// and longer ones cut.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct SubagentGlyphsConfig {
+    /// Icon that switches the subagent and shell rows between the current
+    /// list and the session history. Default: "↺".
+    pub history_icon: String,
+    /// Chevron of an agent whose subagent rows are shown. Default: "▾".
+    pub expanded_icon: String,
+    /// Chevron of an agent whose subagent rows are collapsed. Default: "▸".
+    pub collapsed_icon: String,
+}
+
+impl Default for SubagentGlyphsConfig {
+    fn default() -> Self {
+        Self {
+            history_icon: "↺".into(),
+            expanded_icon: "▾".into(),
+            collapsed_icon: "▸".into(),
         }
     }
 }
@@ -1026,6 +1054,22 @@ mod tests {
         assert_eq!(config.tree.agents.branch, "├╌");
         assert_eq!(config.tree.agents.last, "╰╌");
         assert_eq!(config.tree.agents.rail, "┆");
+    }
+
+    #[test]
+    fn subagent_glyphs_default_and_override_individually() {
+        let config = SidebarConfig::default();
+        assert_eq!(config.subagents.history_icon, "↺");
+        assert_eq!(config.subagents.expanded_icon, "▾");
+        assert_eq!(config.subagents.collapsed_icon, "▸");
+
+        let config = toml::from_str::<SidebarConfig>(
+            "[subagents]\nhistory_icon = \"H\"\ncollapsed_icon = \"+\"\n",
+        )
+        .unwrap();
+        assert_eq!(config.subagents.history_icon, "H");
+        assert_eq!(config.subagents.expanded_icon, "▾");
+        assert_eq!(config.subagents.collapsed_icon, "+");
     }
 
     #[test]

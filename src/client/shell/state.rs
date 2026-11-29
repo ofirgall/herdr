@@ -51,6 +51,7 @@ pub(crate) struct ClientShellConfig {
     pub(super) token_link_underline: bool,
     pub(super) tree_worktrees: super::space_agents::TreeGlyphs,
     pub(super) tree_agents: super::space_agents::TreeGlyphs,
+    pub(super) subagent_glyphs: super::space_agents::SubagentGlyphs,
     pub(super) redraw_on_focus_gained: bool,
     pub(super) switch_ascii_input_source_in_prefix: bool,
     pub(super) local_config_path: std::path::PathBuf,

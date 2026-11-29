@@ -3654,6 +3654,35 @@ mod tests {
     }
 
     #[test]
+    fn subagent_control_theme_colors_fall_back_to_accent_and_overlay0() {
+        use crate::terminal_theme::HostAppearance;
+        use ratatui::style::Color;
+        let palette = |toml: &str, appearance| {
+            let config: Config = toml::from_str(toml).unwrap();
+            let runtime = client_theme_runtime_from_config(&config);
+            client_palette_for_appearance(&runtime, appearance)
+        };
+        let base = state::Palette::catppuccin();
+        assert_eq!(base.subagent_history_icon_color(false), base.overlay0);
+        assert_eq!(base.subagent_history_icon_color(true), base.accent);
+        assert_eq!(base.subagent_chevron_color(), base.accent);
+
+        let custom = "[theme]\nauto_switch = true\n[theme.custom]\nsubagent_history_icon = \"#111111\"\nsubagent_history_icon_active = \"#222222\"\nsubagent_chevron = \"#333333\"\n[theme.custom.light]\nsubagent_chevron = \"#444444\"\n";
+        let dark = palette(custom, HostAppearance::Dark);
+        assert_eq!(
+            dark.subagent_history_icon_color(false),
+            Color::Rgb(0x11, 0x11, 0x11)
+        );
+        assert_eq!(
+            dark.subagent_history_icon_color(true),
+            Color::Rgb(0x22, 0x22, 0x22)
+        );
+        assert_eq!(dark.subagent_chevron_color(), Color::Rgb(0x33, 0x33, 0x33));
+        let light = palette(custom, HostAppearance::Light);
+        assert_eq!(light.subagent_chevron_color(), Color::Rgb(0x44, 0x44, 0x44));
+    }
+
+    #[test]
     fn index_focused_theme_color_is_unset_by_default_and_follows_custom_overrides() {
         use crate::terminal_theme::HostAppearance;
         let palette = |toml: &str, appearance| {

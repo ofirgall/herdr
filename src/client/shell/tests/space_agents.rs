@@ -2758,6 +2758,51 @@ fn overflowing_spaces_list_draws_no_scrollbar_and_keeps_full_width_rows() {
     assert!((body.y..body.bottom()).all(|y| buffer[(body.right() - 1, y)].symbol() != "▕"));
 }
 
+#[test]
+fn subagent_glyphs_and_theme_tokens_restyle_the_history_icon_and_chevron() {
+    use ratatui::style::Color;
+    let cell = |state: &mut ClientShellState, rect: Rect| {
+        let frame = state.compose(106, 40).expect("frame");
+        let buffer = frame.to_ratatui_buffer().expect("buffer");
+        let cell = &buffer[(rect.x, rect.y)];
+        (cell.symbol().to_owned(), cell.fg)
+    };
+    let mut state = history_state(2);
+    let endpoint = state.active_endpoint_id.clone();
+    state.toggle_subagent_history(&endpoint, "pane_a");
+    tall_rows(&mut state);
+    let accent = state.config.palette.accent;
+    let overlay0 = state.config.palette.overlay0;
+
+    // Defaults: `↺` in overlay0 (current), `▾` in accent.
+    let (mode, chevron) = (mode_for(&state, "pane_a"), toggle_for(&state, "pane_a"));
+    assert_eq!(cell(&mut state, mode), ("↺".to_owned(), overlay0));
+    assert_eq!(cell(&mut state, chevron), ("▾".to_owned(), accent));
+
+    // Configured glyphs are fitted to one column.
+    state.config.subagent_glyphs = super::super::space_agents::SubagentGlyphs::from_config(
+        &crate::config::SubagentGlyphsConfig {
+            history_icon: "Hx".into(),
+            expanded_icon: "v".into(),
+            collapsed_icon: ">".into(),
+        },
+    );
+    let icon = Color::Rgb(0x11, 0x22, 0x33);
+    let active = Color::Rgb(0x44, 0x55, 0x66);
+    let chevron_color = Color::Rgb(0x77, 0x88, 0x99);
+    state.config.palette.subagent_history_icon = Some(icon);
+    state.config.palette.subagent_history_icon_active = Some(active);
+    state.config.palette.subagent_chevron = Some(chevron_color);
+    assert_eq!(cell(&mut state, mode), ("H".to_owned(), icon));
+    assert_eq!(cell(&mut state, chevron), ("v".to_owned(), chevron_color));
+
+    // History mode uses the active token; collapsing shows the collapsed glyph.
+    state.toggle_subagent_history(&endpoint, "pane_a");
+    assert_eq!(cell(&mut state, mode), ("H".to_owned(), active));
+    click_hit(&mut state, chevron);
+    assert_eq!(cell(&mut state, chevron), (">".to_owned(), chevron_color));
+}
+
 use crate::api::schema::BackgroundShellStatus as Shell;
 
 fn shell(
